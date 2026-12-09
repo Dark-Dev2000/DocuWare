@@ -4,15 +4,15 @@ meta {
   seq: 2
 }
 
-post {
+get {
   url: {{base_url}}/cron/purge-rejets
   auth: none
 }
 
 headers {
-  X-Cron-Secret: {{cron_secret}}
+  Authorization: Bearer {{cron_secret}}
 }
 
 docs {
-  Vercel Cron. Supprime les REJETE expirés (48 h) sans contestation ni redépôt. En-tête X-Cron-Secret.
+  Vercel Cron (GET + Bearer CRON_SECRET — B1). Supprime les REJETE expirés (48 h) sans contestation ni redépôt. Comparaison en temps constant.
 }
