@@ -32,6 +32,7 @@ urlpatterns = [
         "api/v1/",
         include(
             [
+                path("", include("apps.academic.urls")),
                 path("journal", include("apps.core.urls_journal")),
                 path("sante", include("apps.core.urls_sante")),
                 path("cron", include("apps.core.urls_cron")),

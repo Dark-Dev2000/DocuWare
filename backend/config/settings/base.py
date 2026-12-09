@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "storages",
     # Applications métier DocuWare
     "apps.core",
+    "apps.academic",
 ]
 
 MIDDLEWARE = [
