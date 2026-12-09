@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "apps.moderation",
     "apps.notifications",
     "apps.announcements",
+    "apps.scan",
 ]
 
 MIDDLEWARE = [
