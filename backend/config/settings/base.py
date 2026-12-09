@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.users",
     "apps.academic",
+    "apps.documents",
 ]
 
 MIDDLEWARE = [
