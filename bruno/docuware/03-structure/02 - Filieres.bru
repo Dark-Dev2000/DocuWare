@@ -5,14 +5,12 @@ meta {
 }
 
 get {
-  url: {{base_url}}/filieres?departement_id=1
+  url: {{base_url}}/filieres?id_departement=1
   auth: none
 }
 
-headers {
-  Authorization: Bearer {{access}}
-}
+
 
 docs {
-  Filières d'un département (type_cursus inclus).
+  Filières d'un département (type_cursus inclus : TC1/TC2/INGENIEUR). Public (A1) — sans authentification. Paramètre id_departement (D3).
 }
