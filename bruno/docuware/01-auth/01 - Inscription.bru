@@ -1,0 +1,26 @@
+meta {
+  name: Inscription
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/auth/inscription
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "mebael.mekontso@univ-douala.cm",
+    "matricule": "24G00333",
+    "nom": "MEKONTSO",
+    "prenom": "MEBAEL",
+    "mot_de_passe": "MotDePasseFort1!",
+    "confirmation": "MotDePasseFort1!"
+  }
+}
+
+docs {
+  Inscription d'un étudiant : compte ETUDIANT inactif + code email (6 chiffres, 15 min, 5 tentatives). Throttling 3/min. 409 si email/matricule déjà pris.
+}

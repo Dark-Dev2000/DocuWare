@@ -1,0 +1,27 @@
+meta {
+  name: Creer une requete
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/moderation/requetes
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "type": "CONTESTATION_REJET",
+    "motif": "Le chapitre 2 était complet ; les pages manquantes sont un problème de rendu de ma visionneuse.",
+    "id_document": "91"
+  }
+}
+
+docs {
+  Modérateur : SUPPRESSION_*. Auteur d'un document rejeté (48 h) : CONTESTATION_REJET. Hors délai : 409.
+}

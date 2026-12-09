@@ -1,0 +1,18 @@
+meta {
+  name: Supprimer un utilisateur
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{base_url}}/utilisateurs/12
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Admin. Anonymisation de l'auteur sur les documents valides, suppression des dépôts en attente, tracé au journal.
+}

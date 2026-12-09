@@ -1,0 +1,26 @@
+meta {
+  name: Traiter une requete
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{base_url}}/moderation/requetes/22
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "decision": "VALIDE",
+    "commentaire": "Contestation recevable — problème de rendu confirmé."
+  }
+}
+
+docs {
+  Admin. VALIDE sur contestation : document remis EN_ATTENTE, fenêtre annulée, émetteur notifié.
+}

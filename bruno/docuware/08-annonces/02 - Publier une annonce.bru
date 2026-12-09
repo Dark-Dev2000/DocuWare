@@ -1,0 +1,28 @@
+meta {
+  name: Publier une annonce
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/annonces
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "titre": "Examen d'algorithmique — salle et horaires",
+    "contenu": "L'examen aura lieu le 15/12/2026 de 08h à 10h en salle A2. Calculatrices non programmables autorisées.",
+    "type_cible": "PROMOTION",
+    "id_cible": "7"
+  }
+}
+
+docs {
+  Modérateur / enseignant / admin. Modérateur : cibles dans son périmètre uniquement. Groupe notifié (in-app + email).
+}

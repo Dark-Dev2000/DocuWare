@@ -1,0 +1,18 @@
+meta {
+  name: Filieres
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/filieres?departement_id=1
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Filières d'un département (type_cursus inclus).
+}

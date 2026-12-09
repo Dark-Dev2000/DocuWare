@@ -1,0 +1,18 @@
+meta {
+  name: File des commentaires
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base_url}}/moderation/commentaires
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Commentaires EN_ATTENTE du périmètre.
+}

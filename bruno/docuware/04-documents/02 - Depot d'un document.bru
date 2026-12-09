@@ -1,0 +1,31 @@
+meta {
+  name: Depot d'un document
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/documents
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:multipartForm {
+  fichier: @file(fichiers/exemple-cours.pdf)
+  titre: Cours — Algorithmique avancée (chapitres 1 à 4)
+  description: Chapitres 1 à 4 : complexité, tri, graphes, programmation dynamique.
+  id_type: 1
+  id_promotion: 7
+  id_module: 15
+  visibilite: PROMOTION
+  annee_academique: 2026-2027
+  commentaire_version: Dépôt initial
+}
+
+docs {
+  Multipart. Version v1 EN_ATTENTE (VALIDE si enseignant). Contrôles : extension, MIME, 20 Mo, doublon SHA-256 par utilisateur.
+}

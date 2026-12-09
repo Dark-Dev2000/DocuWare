@@ -1,0 +1,25 @@
+meta {
+  name: Publier un commentaire
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{base_url}}/documents/91/commentaires
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "contenu": "Merci, le corrigé de l'exercice 4 est très clair."
+  }
+}
+
+docs {
+  Crée un commentaire EN_ATTENTE de modération.
+}

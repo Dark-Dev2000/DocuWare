@@ -1,0 +1,18 @@
+meta {
+  name: Promotions
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/promotions?filiere_id=3
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Promotions d'une filière (niveau, année académique).
+}

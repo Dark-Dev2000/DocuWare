@@ -1,0 +1,18 @@
+meta {
+  name: Departements
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/departements
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Départements avec compteurs de documents.
+}

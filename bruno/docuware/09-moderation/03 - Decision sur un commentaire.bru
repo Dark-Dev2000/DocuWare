@@ -1,0 +1,25 @@
+meta {
+  name: Decision sur un commentaire
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/commentaires/35/decision
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "decision": "VALIDE"
+  }
+}
+
+docs {
+  VALIDE : visible. REJETE : masqué + notification à l'auteur (motif).
+}
