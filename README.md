@@ -14,7 +14,10 @@ via un microservice séparé.
 
 ## Rôles
 
-Les quatre rôles sont **déduits du compte** (jamais choisis à l'inscription) :
+Les rôles ETUDIANT / ENSEIGNANT sont **déduits du format du matricule** à
+l'inscription (D19 — les formats ENSPD des deux profils sont très
+différents) ; MODERATEUR et ADMINISTRATEUR sont attribués par l'admin. Le
+rôle n'est jamais choisi par l'utilisateur :
 
 | Rôle | Capacités principales |
 |---|---|
@@ -46,7 +49,7 @@ DocuWare/
 ├── backend/                   Réservé à l'IA-Back (Django) — vide pour l'instant
 ├── frontend/                  Réservé à l'IA-Front (React) — vide pour l'instant
 ├── docs/
-│   ├── DECISIONS.md           Décisions D1-D18 et corrections I1-I15
+│   ├── DECISIONS.md           Décisions D1-D19, corrections I1-I15 et revue R1-R19
 │   ├── ARCHITECTURE.md        Architecture cible
 │   └── api/
 │       ├── openapi.yaml       Contrat OpenAPI 3.1 complet (source de vérité)
@@ -152,13 +155,14 @@ feature/backend-*   feature/frontend-*   docs/*
 | [`docs/api/CONTRAT_API.md`](docs/api/CONTRAT_API.md) | Contrat API lisible : conventions, endpoints, exemples, flux métier |
 | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) | Spécification OpenAPI 3.1 — **source de vérité unique** |
 | [`docs/api/CHANGELOG.md`](docs/api/CHANGELOG.md) | Historique des versions du contrat |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Décisions D1-D18 et corrections I1-I15 |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Décisions D1-D19, corrections I1-I15 et revue R1-R19 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture cible et hébergement |
 | [`bruno/docuware/`](bruno/docuware/) | Collection Bruno pour tester l'API |
 
 ## Statut du projet
 
-Phase actuelle : **contrat API v1.0.0** publié et fusionné dans `develop`.
+Phase actuelle : **contrat API v1.1.0** (corrections de revue appliquées)
+en attente de validation via PR vers `develop` ; v1.0.0 déjà fusionnée.
 Les branches `feature/backend-*` et `feature/frontend-*` sont prêtes et
 réservées aux équipes de développement (IA-Back Django, IA-Front React).
 Aucun code applicatif n'est encore présent, conformément au périmètre de la

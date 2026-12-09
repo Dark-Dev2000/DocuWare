@@ -14,6 +14,7 @@ body:json {
   {
     "email": "mebael.mekontso@univ-douala.cm",
     "matricule": "24G00333",
+    "id_promotion": 7,
     "nom": "MEKONTSO",
     "prenom": "MEBAEL",
     "mot_de_passe": "MotDePasseFort1!",
@@ -22,5 +23,5 @@ body:json {
 }
 
 docs {
-  Inscription d'un étudiant : compte ETUDIANT inactif + code email (6 chiffres, 15 min, 5 tentatives). Throttling 3/min. 409 si email/matricule déjà pris.
+  Inscription : rôle déduit du format du matricule (D19 — 24G00333 = étudiant, numérique = enseignant). id_promotion obligatoire pour un étudiant (A1). Compte EN_ATTENTE + code email (6 chiffres, 15 min, 5 tentatives). Throttling 3/min. 409 neutre si email/matricule déjà pris (C3).
 }
