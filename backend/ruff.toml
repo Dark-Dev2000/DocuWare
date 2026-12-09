@@ -1,0 +1,26 @@
+# Configuration ruff — DocuWare backend
+line-length = 100
+target-version = "py312"
+exclude = ["apps/*/migrations", "media_prive", "staticfiles"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "SIM", "UP"]
+ignore = [
+    "E501",   # longueur de ligne : gérée par black
+    "RUF012", # faux positif Django : TextChoices / Meta / mutable defaults des modèles
+    "BLE001", # except Exception assumé (emails, stockage : ne pas casser le métier)
+    "B008",   # DRF : arguments par défaut (FileField…) courants dans les serializers
+    "UP030",  # littéraux de format : lisibilité conservée
+    "B904",
+    "SIM117",
+    "B017",
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["SIM117", "E402", "B011", "SIM115"]
+"apps/**/tests.py" = ["E501"]
+"config/settings/*" = ["F403", "F405", "E402"]
+"apps/documents/views.py" = ["E402"]
+
+[lint.isort]
+known-first-party = ["apps", "config"]

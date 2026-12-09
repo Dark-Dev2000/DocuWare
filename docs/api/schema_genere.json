@@ -1,0 +1,309 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "DocuWare API (GED ENSPD)",
+    "version": "1.1.0",
+    "description": "API REST de la gestion électronique des documents de l'ENSPD — contrat v1.1.0."
+  },
+  "paths": {
+    "/api/v1/auth/connexion": {
+      "post": {
+        "operationId": "auth_connexion_create",
+        "description": "POST /auth/connexion — public, 5/min. access 15 min + refresh 7 j (D10).",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/inscription": {
+      "post": {
+        "operationId": "auth_inscription_create",
+        "description": "POST /auth/inscription — public, 3/min (RB1, D19 : rôle déduit du matricule).",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mot-de-passe/oubli": {
+      "post": {
+        "operationId": "auth_mot_de_passe_oubli_create",
+        "description": "POST /auth/mot-de-passe/oubli — public, 3/min, réponse NEUTRE (C2/C3).",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mot-de-passe/reinitialisation": {
+      "post": {
+        "operationId": "auth_mot_de_passe_reinitialisation_create",
+        "description": "POST /auth/mot-de-passe/reinitialisation — public, 3/min (C3).",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/rafraichissement": {
+      "post": {
+        "operationId": "auth_rafraichissement_create",
+        "description": "POST /auth/rafraichissement — public : nouveau access + NOUVEAU refresh (rotation).",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/renvoi-code": {
+      "post": {
+        "operationId": "auth_renvoi_code_create",
+        "description": "POST /auth/renvoi-code — public, 1 requête/60 s (RB1). Réponse neutre.",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verification-email": {
+      "post": {
+        "operationId": "auth_verification_email_create",
+        "description": "POST /auth/verification-email — public, 5/min (C3).",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/departements": {
+      "get": {
+        "operationId": "departements_retrieve",
+        "description": "GET /departements — PUBLIC (A1 : alimente le formulaire d'inscription),\navec compteurs de documents validés par département.",
+        "tags": [
+          "departements"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/filieres": {
+      "get": {
+        "operationId": "filieres_retrieve",
+        "description": "GET /filieres?id_departement= — PUBLIC (A1).",
+        "tags": [
+          "filieres"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/promotions": {
+      "get": {
+        "operationId": "promotions_retrieve",
+        "description": "GET /promotions?id_filiere= — PUBLIC (A1).",
+        "tags": [
+          "promotions"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v1/sante": {
+      "get": {
+        "operationId": "sante_retrieve",
+        "description": "GET /sante — vérifie l'API, la base et le stockage (checks de déploiement).",
+        "tags": [
+          "sante"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v2/ia/assistant": {
+      "get": {
+        "operationId": "api_v2_ia_assistant_retrieve",
+        "description": "GET /api/v2/ia/assistant — réservé v2 (D1/D14) : 501 NOT_IMPLEMENTED.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/v2/telegram/webhook": {
+      "post": {
+        "operationId": "api_v2_telegram_webhook_create",
+        "description": "POST /api/v2/telegram/webhook — réservé v2 (D1/D14) : 501 NOT_IMPLEMENTED.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/media-prive/{chemin}": {
+      "get": {
+        "operationId": "media_prive_retrieve",
+        "description": "Route d'INFRASTRUCTURE (développement uniquement) : flux du fichier\nprivé protégé par un jeton signé de 5 minutes. En production, les URL\nsignées du stockage objet remplacent cette route (404 si STOCKAGE_MODE != local).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chemin",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "media-prive"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "jwtAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}
