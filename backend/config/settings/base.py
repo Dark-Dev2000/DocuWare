@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "storages",
     # Applications métier DocuWare
     "apps.core",
+    "apps.users",
     "apps.academic",
 ]
 
@@ -65,7 +66,7 @@ MIDDLEWARE = [
 ]
 
 # Utilisateur personnalisé (matricule, rôle unique, statut de compte)
-# AUTH_USER_MODEL : activé avec l'application users (branche auth)
+AUTH_USER_MODEL = "users.Utilisateur"
 
 ROOT_URLCONF = "config.urls"
 
