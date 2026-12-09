@@ -1,0 +1,32 @@
+# DocuWare backend — dépendances figées (Django 5.2 LTS, Python 3.12)
+# Installation : pip install -r requirements.txt
+
+# --- Framework et API ---
+Django==5.2.20
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+django-cors-headers==4.9.0
+django-filter==26.2
+drf-spectacular==0.30.0
+
+# --- Stockage objet (production S3-compatible : Cloudflare R2) ---
+django-storages==1.14.6
+boto3==1.42.85
+
+# --- Fichiers (signature réelle, assemblage PDF du scan) ---
+Pillow==11.3.0
+
+# --- Configuration et déploiement ---
+python-dotenv==1.2.2
+whitenoise==6.12.0
+dj-database-url==3.1.2
+psycopg[binary]==3.3.10
+requests==2.32.5
+gunicorn==27.0.1
+
+# --- Tests et qualité de code ---
+pytest==9.0.2
+pytest-django==4.14.0
+pytest-cov==7.0.0
+ruff==0.17.6
+black==26.12.0

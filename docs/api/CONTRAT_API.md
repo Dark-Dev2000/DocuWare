@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 1.2.0 |
-| **Statut** | Source de vérité unique — points ouverts soldés (défauts A validés par le maître d'ouvrage) · **contrat gelé** pour le démarrage IA-Front / IA-Back |
+| **Version** | 1.1.0 |
+| **Statut** | Source de vérité unique — corrections de revue appliquées, à figer avant le démarrage IA-Front / IA-Back |
 | **Date** | 2026-12-09 |
 | **Spécification machine** | [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1, validée) |
 | **Historique** | [`CHANGELOG.md`](./CHANGELOG.md) |
@@ -239,7 +239,7 @@ l'ENSPD, le matricule d'un étudiant et celui d'un enseignant ont des formats
 très différents ; l'application **déduit le rôle du format du matricule** à
 l'inscription (le rôle n'est jamais choisi, ni par défaut) :
 
-| Profil | Format (défauts tranchés — P6 ; configurables via `MATRICULE_REGLES`) | Exemple |
+| Profil | Format (défaut — à confirmer, point ouvert P6) | Exemple |
 |---|---|---|
 | Étudiant | `^\d{2}[A-Z]\d{5}$` (année d'entrée sur 2 chiffres + lettre + 5 chiffres) | `24G00333`, `23G01235` |
 | Enseignant | numérique MINFOPRA/MINESUP `^\d{6,9}$` | `0987654` |
@@ -260,7 +260,7 @@ OPTIONS` ; en-têtes acceptés en entrée `Authorization`, `Content-Type` ; en
 sortie, le **stockage** expose `Content-Disposition` pour les URL signées
 (lecture inline par la visionneuse du front).
 
-## 3. Référence des endpoints (v1.2.0)
+## 3. Référence des endpoints (v1.1.0)
 
 58 endpoints répartis en 11 modules. Les exemples ci-dessous sont normatifs.
 
@@ -539,7 +539,7 @@ Authorization: Bearer <access>
 | Endpoint | Rôle | Description |
 |---|---|---|
 | `GET /annonces` | Authentifié | Annonces visibles : **publiques** (`type_cible = PUBLIC`) ou ciblées sur l'utilisateur (promotion, filière ou département — A6, la valeur CLASSE est retirée), les plus récentes d'abord. |
-| `POST /annonces` | Modérateur / Enseignant / Admin | Corps : `titre`, `contenu`, `type_cible` (**PUBLIC / PROMOTION / FILIERE / DEPARTEMENT** — A6), `id_cible` (null si PUBLIC). Notifie le groupe cible (in-app + email). Modérateur : cibles dans son périmètre uniquement (403 sinon). **Enseignant : limité aux promotions/filières où il enseigne (dérivation automatique depuis la table interne ENSEIGNANT_MODULE — P5 tranché).** |
+| `POST /annonces` | Modérateur / Enseignant / Admin | Corps : `titre`, `contenu`, `type_cible` (**PUBLIC / PROMOTION / FILIERE / DEPARTEMENT** — A6), `id_cible` (null si PUBLIC). Notifie le groupe cible (in-app + email). Modérateur : cibles dans son périmètre uniquement (403 sinon). **Enseignant : limité aux promotions/filières où il enseigne — point ouvert P5.** |
 | `DELETE /annonces/{id}` | Admin (ou auteur) | Supprime une annonce (admin : toutes ; auteur : les siennes). |
 
 **Exemple — publication d'une annonce :**
@@ -649,7 +649,7 @@ GET /api/v1/sante
 200 OK
 { "succes": true,
   "donnees": { "api": "ok", "base_de_donnees": "ok", "stockage": "ok",
-               "version_api": "1.2.0", "horodatage": "2026-12-09T10:00:00Z" } }
+               "version_api": "1.1.0", "horodatage": "2026-12-09T10:00:00Z" } }
 
 GET /api/v1/cron/purge-rejets
 Authorization: Bearer <CRON_SECRET>
@@ -666,9 +666,9 @@ GET /api/v2/ia/assistant
 ```
 ## 4. Schémas de données de référence
 
-Les **22 entités** du modèle relationnel (correction D7 : 20 entités en
-séparant les tables de la §4.3, `DOCUMENT_ACCES` ajouté en §4.17 pour la
-visibilité RESTREINT, `ENSEIGNANT_MODULE` ajouté en §4.18 — P5 tranché). Chaque entité correspond à un composant de
+Les **21 entités** du modèle relationnel (correction D7 : 20 entités en
+séparant les tables de la §4.3, plus `DOCUMENT_ACCES` ajouté en §4.17 pour
+la visibilité RESTREINT). Chaque entité correspond à un composant de
 `openapi.yaml` et sera implémentée par l'IA-Back en modèle Django. Les
 schémas internes (jamais exposés par l'API) sont signalés.
 
@@ -729,13 +729,13 @@ Référentiel académique du dépôt et de l'explorateur ; exposé par
 | `libelle` | chaîne | |
 | `visibilite_defaut` | enum visibilité | valeur pré-cochée du formulaire |
 
-**8 types de référence à précharger** (P4 tranché — liste modifiable par l'admin sans changement de contrat) :
+**8 types de référence à précharger** — proposition (point ouvert P4) :
 `COURS`, `FICHE_TD`, `ANCIEN_SUJET`, `CORRIGE`, `RAPPORT_STAGE`, `MEMOIRE`,
 `DOCUMENT_ADMINISTRATIF`, `AUTRE`.
 
 ### 4.5 EXTENSION + REGLE_TYPE_EXTENSION
 
-- EXTENSION : `id`, `code`, `mime_type`. Défaut tranché (P2 — liste modifiable par l'admin via le référentiel) :
+- EXTENSION : `id`, `code`, `mime_type`. Défaut proposé (point ouvert P2) :
   `pdf`, `docx`, `doc`, `pptx`, `xlsx`, `txt`, `png`, `jpg`, `jpeg`.
 - REGLE_TYPE_EXTENSION : `id`, `id_type_document` FK, `id_extension` FK —
   table d'association qui définit les règles d'upload par type de document
@@ -923,23 +923,6 @@ d'id_utilisateur) de POST/PATCH /documents. Contrainte d'unicité :
 destinataires passe par la fiche du document (champ `destinataires`), la
 modification par PATCH /documents/{id}.
 
-### 4.18 ENSEIGNANT_MODULE (ajout v1.2.0 — P5 tranché)
-
-Table **interne** (jamais exposée par l'API) qui associe chaque enseignant
-aux modules où il enseigne.
-
-| Champ | Type | Contraintes |
-|---|---|---|
-| `id` | entier | PK |
-| `id_enseignant` | FK | → UTILISATEUR (rôle ENSEIGNANT) |
-| `id_module` | FK | → MODULE |
-
-**Gestion** : administration Django en MVP (aucun endpoint API) — les
-modules enseignés évoluent rarement et relèvent du référentiel de l'école.
-**Consommation** : dérivation automatique du périmètre d'annonces d'un
-enseignant (§3, POST /annonces — P5 tranché) : promotions et filières des
-modules où il enseigne.
-
 ## 5. Index recommandés (pour l'IA-Back)
 
 À créer côté Django/PostgreSQL dès l'implémentation :
@@ -954,7 +937,6 @@ modules où il enseigne.
 5. **DOCUMENT** : recherche plein texte sur `titre` et `description`
    (PostgreSQL `SearchVector` ou trigrammes).
 6. **DOCUMENT_ACCES** : unicité `(id_document, id_utilisateur)` — A2 (v1.1.0).
-7. **ENSEIGNANT_MODULE** : unicité `(id_enseignant, id_module)` — P5 tranché (v1.2.0).
 
 ## 6. Flux métier pas à pas
 
@@ -1104,20 +1086,19 @@ script:post-response {
   dérouler les autres requêtes. Les deux requêtes cron utilisent `GET` avec
   `Authorization: Bearer {{cron_secret}}` (B1).
 
-## 8. Points d'architecture — tous soldés (défauts A validés par le maître d'ouvrage, 2026-12-09)
+## 8. Points ouverts et questions au maître d'ouvrage
 
-**Tous les points sont soldés** : le maître d'ouvrage a validé les défauts
-proposés (option A). Chaque point reste modélisé comme **configuration**
-modifiable sans changement de forme du contrat.
-Détails : [`../DECISIONS.md`](../DECISIONS.md).
+Aucun de ces points ne bloque l'implémentation v1.1.0 ; chaque point est
+modélisé comme **configuration** avec un défaut proposé (deux options, un
+défaut — protocole d'architecture). Détails : [`../DECISIONS.md`](../DECISIONS.md).
 
-| N° | Question | Option A | Option B | Décision (MOA, 2026-12-09) |
+| N° | Question | Option A | Option B | Défaut proposé |
 |---|---|---|---|---|
-| P1 | Domaines email institutionnels exacts | `@univ-douala.cm` + domaines ENSPD associés | liste stricte fournie par l'école | **A — tranché** : variable `ALLOWED_EMAIL_DOMAINS` |
-| P2 | Extensions autorisées définitives | pdf, docx, doc, pptx, xlsx, txt, png, jpg, jpeg | liste étendue (zip, odt, odp…) | **A — tranché** : table EXTENSION + `/referentiels` (modifiable) |
-| P4 | 8 types de documents de référence | Proposition dans §4.4 | liste imposée par l'école | **A — tranché** : les 8 types préchargés, modifiables par l'admin |
-| P5 | Périmètre d'annonces d'un ENSEIGNANT (A6) | dérivation automatique : promotions/filières des modules où il enseigne (table d'association ENSEIGNANT→MODULE à créer) | l'admin lui désigne ses cibles autorisées (liste stockée) | **A — tranché** : dérivation automatique — table interne ENSEIGNANT_MODULE (§4.18), gestion Django admin en MVP |
-| P6 | Formats exacts des matricules ENSPD (D19) | étudiant `^\d{2}[A-Z]\d{5}$` (ex. `24G00333`) + enseignant numérique MINFOPRA `^\d{6,9}$` | formats officiels fournis par l'école (découpage par lettre de filière, préfixes) | **A — tranché** : defaults configurables via `MATRICULE_REGLES` ; l'école peut affiner les formats sans changement de forme du contrat |
+| P1 | Domaines email institutionnels exacts | `@univ-douala.cm` + domaines ENSPD associés | liste stricte fournie par l'école | A — variable `ALLOWED_EMAIL_DOMAINS` |
+| P2 | Extensions autorisées définitives | pdf, docx, doc, pptx, xlsx, txt, png, jpg, jpeg | liste étendue (zip, odt, odp…) | A — table EXTENSION + `/referentiels` |
+| P4 | 8 types de documents de référence | Proposition dans §4.4 | liste imposée par l'école | A — préchargement modifiable |
+| P5 | Périmètre d'annonces d'un ENSEIGNANT (A6) | dérivation automatique : promotions/filières des modules où il enseigne (table d'association ENSEIGNANT→MODULE à créer) | l'admin lui désigne ses cibles autorisées (liste stockée) | **A** — dérivation automatique à partir des modules enseignés ; à confirmer |
+| P6 | Formats exacts des matricules ENSPD (D19) | étudiant `^\d{2}[A-Z]\d{5}$` (ex. `24G00333`) + enseignant numérique MINFOPRA `^\d{6,9}$` | formats officiels fournis par l'école (découpage par lettre de filière, préfixes) | **A** — defaults configurables via `MATRICULE_REGLES` ; confirmation demandée à l'école |
 
 **P3 (assemblage du scan) est tranché** : le scan s'effectue sur
 **plusieurs pages** (acté par le maître d'ouvrage) — `POST /scan` reçoit
