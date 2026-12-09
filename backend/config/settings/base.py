@@ -53,6 +53,8 @@ INSTALLED_APPS = [
     "apps.academic",
     "apps.documents",
     "apps.moderation",
+    "apps.notifications",
+    "apps.announcements",
 ]
 
 MIDDLEWARE = [
