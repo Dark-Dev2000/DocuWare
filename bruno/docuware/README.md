@@ -28,5 +28,5 @@ Les variables `access` et `refresh` restent **vides dans les fichiers versionné
 3. Exécuter « 04 - Connexion » (01-auth) : les jetons sont capturés.
 4. Dérouler les autres requêtes ; les en-têtes `Authorization: Bearer {{access}}`
    sont déjà en place sur les requêtes protégées.
-5. Pour les uploads multipart (`04-documents`, `06-scan`), créer les
-   fichiers de démonstration référencés dans `fichiers/` (voir README.txt).
+5. Pour les uploads multipart (`04-documents`, `06-scan`), les fichiers de
+   démonstration sont fournis dans `fichiers/` (voir GUIDE_TESTS.md).
