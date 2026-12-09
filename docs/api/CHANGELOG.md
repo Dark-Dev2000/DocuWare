@@ -4,6 +4,38 @@ Toutes les évolutions du contrat API sont consignées ici.
 Le versionnage suit le **SemVer** (MAJOR.MINOR.PATCH) : MAJOR = changement
 incompatible, MINOR = ajout rétrocompatible, PATCH = correction de contenu.
 
+## [1.2.0] — 2026-12-09
+
+Solder des cinq points d'architecture restants (P1, P2, P4, P5, P6) avec
+les défauts proposés (option A), **validés par le maître d'ouvrage**. Le
+contrat est **gelé** pour le démarrage des missions IA-Back et IA-Front.
+
+### Ajouté
+
+- **ENSEIGNANT_MODULE (P5 tranché — §4.18)** : table interne associant
+  chaque enseignant aux modules où il enseigne (aucun endpoint — gestion
+  Django admin en MVP) ; le périmètre d'annonces d'un enseignant est dérivé
+  automatiquement des promotions/filières de ses modules. Composant
+  `EnseignantModuleModeleInterne` ajouté à openapi.yaml ; index d'unicité
+  `(id_enseignant, id_module)` documenté en §5.
+
+### Modifié
+
+- **P1 tranché** : domaines email institutionnels par défaut
+  `@univ-douala.cm` + domaines ENSPD associés (variable
+  `ALLOWED_EMAIL_DOMAINS`).
+- **P2 tranché** : extensions par défaut pdf, docx, doc, pptx, xlsx, txt,
+  png, jpg, jpeg (table EXTENSION, modifiable par l'admin).
+- **P4 tranché** : les 8 types de référence préchargés (modifiables par
+  l'admin sans changement de contrat).
+- **P6 tranché** : formats de matricules par défaut (étudiant
+  `^\d{2}[A-Z]\d{5}$`, enseignant numérique `^\d{6,9}$`) via
+  `MATRICULE_REGLES` ; l'école peut affiner les formats sans changement de
+  forme du contrat.
+- Libellés « point ouvert » remplacés par le statut tranché dans §2.11,
+  §3, §4.4, §4.5 et §8 du contrat ; §8 renommé « Points d'architecture —
+  tous soldés » ; modèle relationnel porté de 21 à **22 entités**.
+
 ## [1.1.0] — 2026-12-09
 
 Application des corrections de revue du maître d'ouvrage (A1-A7
@@ -192,3 +224,5 @@ l'IA-Back (décision D16).
 [1.0.0]: https://github.com/Dark-Dev2000/DocuWare/releases/tag/contrat-v1.0.0
 
 [1.1.0]: https://github.com/Dark-Dev2000/DocuWare/releases/tag/contrat-v1.1.0
+
+[1.2.0]: https://github.com/Dark-Dev2000/DocuWare/releases/tag/contrat-v1.2.0

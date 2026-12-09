@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DocuWare API — GED ENSPD
-  version: 1.1.0
+  version: 1.2.0
   summary: Contrat API de la plateforme de gestion électronique des documents de l'ENSPD
   description: |
     Contrat API **contract-first** de DocuWare, la GED de l'École Nationale
@@ -77,8 +77,8 @@ paths:
         **Rôle déduit du matricule (D19)** : le format du matricule détermine
         le rôle — étudiant (`^\d{2}[A-Z]\d{5}$`, ex. `24G00333`) ou
         enseignant (matricule numérique MINFOPRA/MINESUP, ex. `0987654`) ;
-        règles configurables (`MATRICULE_REGLES`, formats exacts à confirmer
-        — point ouvert P6). Matricule non reconnu : 400
+        règles configurables (`MATRICULE_REGLES` — P6 tranché, défauts
+        configurables). Matricule non reconnu : 400
         `VALIDATION_ERREUR` / `sous_code MATRICULE_NON_RECONNU`. Les rôles
         MODERATEUR/ADMINISTRATEUR restent attribués par l'admin.
 
@@ -2348,9 +2348,10 @@ paths:
         (in-app + email). Un MODERATEUR ne peut cibler que des groupes **dans
         son périmètre** (403 sinon).
 
-        **Périmètre d'un ENSEIGNANT (point ouvert P5)** : limité par défaut
-        aux promotions / filières où il enseigne (dérivation à préciser par
-        le maître d'ouvrage) ; un ADMINISTRATEUR cible librement.
+        **Périmètre d'un ENSEIGNANT (P5 tranché)** : limité aux
+        promotions / filières où il enseigne — dérivation automatique depuis
+        la table interne ENSEIGNANT_MODULE (§4.18 du contrat) ; un
+        ADMINISTRATEUR cible librement.
       security:
         - bearerAuth: []
       requestBody:
@@ -3482,7 +3483,7 @@ components:
         il est **déduit du format du matricule** (étudiant ou enseignant).
         `id_promotion` est **obligatoire pour un étudiant** ; filière et
         département en sont déduits. Règles de format : variables
-        `MATRICULE_REGLES` (point ouvert P6 — formats exacts à confirmer).
+        `MATRICULE_REGLES` (P6 tranché — défauts configurables).
       required: [email, matricule, nom, prenom, mot_de_passe, confirmation]
       properties:
         email:
@@ -3493,7 +3494,8 @@ components:
         matricule:
           type: string
           description: |
-            Matricule institutionnel unique. Formats (défauts P6) : étudiant
+            Matricule institutionnel unique. Formats (défauts tranchés — P6) :
+            étudiant
             `^\d{2}[A-Z]\d{5}$` (ex. `24G00333` — année d'entrée sur 2
             chiffres + lettre + 5 chiffres) ; enseignant numérique
             MINFOPRA/MINESUP `^\d{6,9}$`. Format non reconnu : 400
@@ -4352,7 +4354,7 @@ components:
           description: "Cible selon type_cible (id promotion / filière / département) ; **null si PUBLIC** (A6)."
     AnnonceCreation:
       type: object
-      description: "Corps de POST /annonces (A6). Enseignant : limité aux promotions/filières où il enseigne (point ouvert P5)."
+      description: "Corps de POST /annonces (A6). Enseignant : limité aux promotions/filières où il enseigne (P5 tranché : dérivation automatique depuis ENSEIGNANT_MODULE)."
       required: [titre, contenu, type_cible]
       properties:
         titre:
@@ -4670,6 +4672,15 @@ components:
         id_utilisateur (FK → UTILISATEUR), date_octroi. Alimente le contrôle
         d'accès des documents à visibilité RESTREINT ; les destinataires sont
         définis via le champ `destinataires` de POST/PATCH /documents.
+    EnseignantModuleModeleInterne:
+      type: object
+      description: |
+        Modèle interne ENSEIGNANT_MODULE (P5 tranché, v1.2.0) — jamais
+        exposé par l'API. Champs : id, id_enseignant (FK → UTILISATEUR,
+        rôle ENSEIGNANT), id_module (FK → MODULE). Gérée via l'administration
+        Django en MVP (aucun endpoint) ; sert à dériver le périmètre
+        d'annonces d'un enseignant : promotions et filières des modules où
+        il enseigne.
     ScanJobModeleInterne:
       type: object
       description: |
