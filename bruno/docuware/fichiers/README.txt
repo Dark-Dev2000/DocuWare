@@ -1,3 +1,5 @@
-Placez ici des fichiers de démonstration référencés par les requêtes multipart :
-exemple-cours.pdf, exemple-cours-v2.pdf, photo-1.jpg, photo-2.jpg
-Aucun document réel ni confidentiel dans ce dossier (données de démonstration uniquement).
+Fichiers de démonstration fournis (aucune donnée réelle) :
+- exemple-cours.pdf    — dépôt initial (PDF signé, contrôle serveur)
+- exemple-cours-v2.pdf — nouvelle version (RB8)
+- photo-1.jpg / photo-2.jpg — images du scan multipage (06-scan)
+Le serveur vérifie la signature réelle : ne pas renommer un .txt en .pdf.
