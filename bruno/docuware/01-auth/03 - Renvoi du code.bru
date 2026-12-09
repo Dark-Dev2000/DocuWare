@@ -1,0 +1,21 @@
+meta {
+  name: Renvoi du code
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/auth/renvoi-code
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "mebael.mekontso@univ-douala.cm"
+  }
+}
+
+docs {
+  Renvoie un nouveau code. Throttling : 1 requête / 60 s (429).
+}

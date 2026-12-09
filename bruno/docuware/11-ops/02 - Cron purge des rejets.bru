@@ -1,0 +1,18 @@
+meta {
+  name: Cron purge des rejets
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/cron/purge-rejets
+  auth: none
+}
+
+headers {
+  X-Cron-Secret: {{cron_secret}}
+}
+
+docs {
+  Vercel Cron. Supprime les REJETE expirés (48 h) sans contestation ni redépôt. En-tête X-Cron-Secret.
+}

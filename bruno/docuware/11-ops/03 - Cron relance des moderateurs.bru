@@ -1,0 +1,18 @@
+meta {
+  name: Cron relance des moderateurs
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/cron/relance-moderateurs
+  auth: none
+}
+
+headers {
+  X-Cron-Secret: {{cron_secret}}
+}
+
+docs {
+  Vercel Cron. RELANCE_MODERATEUR pour les dépôts EN_ATTENTE > 48 h. En-tête X-Cron-Secret.
+}

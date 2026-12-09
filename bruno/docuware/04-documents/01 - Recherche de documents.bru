@@ -1,0 +1,18 @@
+meta {
+  name: Recherche de documents
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/documents?q=algorithme&page=1&taille_page=20&tri=recent
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Recherche multicritère ; filtre de visibilité serveur. Filtre statut réservé aux modérateurs/admin.
+}

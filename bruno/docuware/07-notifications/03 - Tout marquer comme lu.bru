@@ -1,0 +1,18 @@
+meta {
+  name: Tout marquer comme lu
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/notifications/lecture-totale
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Marque toutes les notifications comme lues.
+}

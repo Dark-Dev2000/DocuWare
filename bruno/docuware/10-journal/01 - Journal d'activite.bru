@@ -1,0 +1,18 @@
+meta {
+  name: Journal d'activite
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/journal?action=VERSION_DECISION&page=1
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Admin. Filtres : action, id_utilisateur, date_debut, date_fin.
+}

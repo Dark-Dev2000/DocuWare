@@ -1,0 +1,4410 @@
+openapi: 3.1.0
+info:
+  title: DocuWare API — GED ENSPD
+  version: 1.0.0
+  summary: Contrat API de la plateforme de gestion électronique des documents de l'ENSPD
+  description: |
+    Contrat API **contract-first** de DocuWare, la GED de l'École Nationale
+    Supérieure Polytechnique de Douala (ENSPD, Université de Douala, Cameroun).
+
+    Ce document est la **source de vérité unique** partagée par l'IA-Front
+    (React) et l'IA-Back (Django REST Framework). Toute modification passe par
+    une nouvelle version (SemVer) consignée dans `docs/api/CHANGELOG.md`.
+
+    Conventions clés :
+    - Enveloppe de réponse uniforme : `{succes, donnees, meta}` en cas de
+      succès, `{succes, code, message, erreurs}` en cas d'échec.
+    - Authentification JWT (SimpleJWT) : access 15 min, refresh 7 jours avec
+      rotation, blacklist à la déconnexion.
+    - Dates ISO 8601 UTC ; fuseau d'affichage Africa/Douala (UTC+1).
+    - Pagination : `page` (défaut 1) et `taille_page` (défaut 20, max 100).
+    - Fichiers : multipart/form-data, plateau 20 Mo, URL signées 5 min,
+      jamais d'URL publique permanente.
+    - Les chemins d'URL n'acceptent pas d'accents : `/departements`,
+      `/filieres`, `/referentiels`, `/sante`.
+  contact:
+    name: Équipe DocuWare — ENSPD
+    url: https://github.com/Dark-Dev2000/DocuWare
+servers:
+  - url: https://docuware-backend.vercel.app/api/v1
+    description: Production (Vercel serverless — à ajuster après déploiement)
+  - url: http://localhost:8000/api/v1
+    description: Développement local (Django runserver)
+tags:
+  - name: Authentification
+    description: Inscription, vérification email, connexion JWT, mots de passe
+  - name: Utilisateurs
+    description: Administration des comptes (rôle ADMINISTRATEUR)
+  - name: Referentiels
+    description: Départements, filières, promotions, modules, types et extensions
+  - name: Documents
+    description: Dépôt, recherche, métadonnées, commentaires, archivage
+  - name: Versions
+    description: Versions de documents, téléchargement et aperçu
+  - name: Validation
+    description: Bannette et décisions des modérateurs
+  - name: Scan
+    description: Scan depuis le téléphone et jobs OCR (PaddleOCR)
+  - name: Notifications
+    description: Notifications in-app du destinataire
+  - name: Annonces
+    description: Diffusion ciblée d'annonces
+  - name: Moderation
+    description: Avertissements, commentaires, requêtes, périmètres
+  - name: Journal
+    description: Journal d'activité (rôle ADMINISTRATEUR)
+  - name: Operations
+    description: Santé, tâches planifiées, endpoints réservés v2
+paths:
+  /auth/inscription:
+    post:
+      tags: [Authentification]
+      operationId: authInscription
+      summary: Inscription d'un étudiant
+      description: |
+        Crée un compte **ETUDIANT** statut `EN_ATTENTE` (email non vérifié) et
+        envoie un **code de vérification à 6 chiffres** par email (expiration
+        15 min, 5 tentatives maximum — D9). Le rôle n'est jamais choisi à
+        l'inscription ; les autres rôles sont attribués par l'admin.
+        Domaines institutionnels acceptés : configurables
+        (`ALLOWED_EMAIL_DOMAINS`, défaut `univ-douala.cm`).
+        Throttling : 3 requêtes/minute (429 QUOTA_ATTEINT au-delà).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InscriptionRequete'
+            example:
+              email: mebael.mekontso@univ-douala.cm
+              matricule: "24G00333"
+              nom: MEKONTSO
+              prenom: MEBAEL
+              mot_de_passe: MotDePasseFort1!
+              confirmation: MotDePasseFort1!
+      responses:
+        '201':
+          description: Compte créé (inactif) et code envoyé par email.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/InscriptionReponse'
+              example:
+                succes: true
+                donnees:
+                  message: "Compte créé. Un code de vérification à 6 chiffres a été envoyé à votre adresse email (valable 15 minutes)."
+                  utilisateur:
+                    id: 12
+                    matricule: "24G00333"
+                    email: mebael.mekontso@univ-douala.cm
+                    statut_compte: EN_ATTENTE
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '409':
+          description: Email ou matricule déjà utilisé (CONFLIT).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: CONFLIT
+                message: "Cet email ou ce matricule est déjà utilisé."
+                erreurs:
+                  email: ["Un compte existe déjà avec cette adresse."]
+        '429':
+          $ref: '#/components/responses/Reponse429'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/verification-email:
+    post:
+      tags: [Authentification]
+      operationId: authVerificationEmail
+      summary: Vérification de l'email par code
+      description: |
+        Vérifie le code à 6 chiffres et **active le compte** (statut ACTIF).
+        Le code expire 15 minutes après émission et supporte 5 tentatives
+        maximum (dépassement : code invalidé, renvoi nécessaire).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationEmailRequete'
+            example:
+              email: mebael.mekontso@univ-douala.cm
+              code: "483920"
+      responses:
+        '200':
+          description: Compte activé.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Votre compte est activé. Vous pouvez vous connecter."
+        '400':
+          description: Code invalide, expiré ou tentatives épuisées (VALIDATION_ERREUR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: VALIDATION_ERREUR
+                message: "Le code est invalide ou a expiré."
+                erreurs:
+                  code: ["Code incorrect ou expiré. Demandez un nouveau code."]
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/renvoi-code:
+    post:
+      tags: [Authentification]
+      operationId: authRenvoiCode
+      summary: Renvoi du code de vérification
+      description: |
+        Renvoie un nouveau code de vérification à l'email indiqué (si le compte
+        est encore en attente). Throttling : **1 requête / 60 secondes**
+        (429 QUOTA_ATTEINT au-delà).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenvoiCodeRequete'
+            example:
+              email: mebael.mekontso@univ-douala.cm
+      responses:
+        '200':
+          description: Nouveau code envoyé.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Un nouveau code a été envoyé (valable 15 minutes)."
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '429':
+          $ref: '#/components/responses/Reponse429'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/connexion:
+    post:
+      tags: [Authentification]
+      operationId: authConnexion
+      summary: Connexion (email OU matricule)
+      description: |
+        Authentifie l'utilisateur par **email ou matricule** + mot de passe.
+        Retourne un couple de jetons JWT (access **15 min**, refresh
+        **7 jours** avec rotation — D10) et le profil. Les comptes `SUSPENDU`
+        sont refusés avec le code COMPTE_SUSPENDU.
+        Throttling : 5 tentatives/minute (429 QUOTA_ATTEINT au-delà).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnexionRequete'
+            example:
+              identifiant: "24G00333"
+              mot_de_passe: MotDePasseFort1!
+      responses:
+        '200':
+          description: Connexion réussie.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/ConnexionReponse'
+              example:
+                succes: true
+                donnees:
+                  access: "eyJ..."
+                  refresh: "eyJ..."
+                  profil:
+                    id: 12
+                    nom: MEKONTSO
+                    prenom: MEBAEL
+                    role: ETUDIANT
+                    statut_compte: ACTIF
+                    promotion:
+                      id: 7
+                      niveau: 3
+                      annee_academique: "2026-2027"
+        '401':
+          description: Identifiants invalides (AUTHENTIFICATION_REQUISE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: AUTHENTIFICATION_REQUISE
+                message: "Identifiant ou mot de passe incorrect."
+                erreurs: {}
+        '403':
+          description: Compte suspendu (COMPTE_SUSPENDU).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: COMPTE_SUSPENDU
+                message: "Ce compte est suspendu."
+                erreurs: {}
+        '429':
+          $ref: '#/components/responses/Reponse429'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/rafraichissement:
+    post:
+      tags: [Authentification]
+      operationId: authRafraichissement
+      summary: Rafraîchissement du jeton d'accès
+      description: |
+        Retourne un nouvel `access` et un **nouveau `refresh`** (rotation du
+        refresh — D10). L'ancien refresh est invalidé : le front doit toujours
+        stocker le dernier couple reçu. Le front appelle cet endpoint avant
+        expiration de l'access (15 min).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RafraichissementRequete'
+            example:
+              refresh: "eyJ..."
+      responses:
+        '200':
+          description: Nouveau couple de jetons émis.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/CoupleJetons'
+              example:
+                succes: true
+                donnees:
+                  access: "eyJ..."
+                  refresh: "eyJ..."
+        '401':
+          description: Refresh invalide, expiré ou déjà utilisé (AUTHENTIFICATION_REQUISE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: AUTHENTIFICATION_REQUISE
+                message: "Jeton de rafraîchissement invalide ou déjà utilisé."
+                erreurs: {}
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/deconnexion:
+    post:
+      tags: [Authentification]
+      operationId: authDeconnexion
+      summary: Déconnexion (blacklist du refresh)
+      description: |
+        Ajoute le jeton refresh à la **blacklist SimpleJWT** (D10) : il ne peut
+        plus être utilisé pour un rafraîchissement. Le front efface ensuite
+        localement `access` et `refresh`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RafraichissementRequete'
+            example:
+              refresh: "eyJ..."
+      responses:
+        '200':
+          description: Déconnexion effectuée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Vous êtes déconnecté."
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/moi:
+    get:
+      tags: [Authentification]
+      operationId: authMoi
+      summary: Profil courant
+      description: |
+        Profil complet de l'utilisateur connecté : rôle, promotion / filière /
+        département, **périmètres de modération** si MODERATEUR, compteurs de
+        notifications non lues. Le front l'appelle après la connexion et au
+        démarrage de l'application pour hydrater le contexte utilisateur.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil courant.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/ProfilCourant'
+              example:
+                succes: true
+                donnees:
+                  id: 12
+                  matricule: "24G00333"
+                  email: mebael.mekontso@univ-douala.cm
+                  nom: MEKONTSO
+                  prenom: MEBAEL
+                  role: ETUDIANT
+                  statut_compte: ACTIF
+                  email_verifie: true
+                  date_creation: "2026-09-15T08:30:00Z"
+                  promotion:
+                    id: 7
+                    niveau: 3
+                    annee_academique: "2026-2027"
+                    filiere:
+                      id: 3
+                      code: GI-ING
+                      nom: "Génie Informatique (cycle ingénieur)"
+                      type_cursus: INGENIEUR
+                      departement:
+                        id: 1
+                        code: INFO
+                        nom: "Département Génie Informatique"
+                  perimetres: []
+                  compteurs:
+                    notifications_non_lues: 4
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/mot-de-passe/oubli:
+    post:
+      tags: [Authentification]
+      operationId: authMotDePasseOubli
+      summary: Demande de réinitialisation du mot de passe
+      description: |
+        Envoie un **lien de réinitialisation signé** (expiration 1 h) à
+        l'email indiqué. La réponse est **toujours neutre** (pas
+        d'énumération d'emails existants) : le même message est renvoyé que
+        l'email existe ou non.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MotDePasseOubliRequete'
+            example:
+              email: mebael.mekontso@univ-douala.cm
+      responses:
+        '200':
+          description: Réponse neutre (email envoyé si le compte existe).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Si cette adresse correspond à un compte, un lien de réinitialisation (valable 1 heure) vient d'être envoyé."
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '429':
+          $ref: '#/components/responses/Reponse429'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/mot-de-passe/reinitialisation:
+    post:
+      tags: [Authentification]
+      operationId: authMotDePasseReinitialisation
+      summary: Réinitialisation du mot de passe
+      description: |
+        Réinitialise le mot de passe avec le jeton signé reçu par email et
+        **invalide toutes les sessions en cours** (les refresh existants sont
+        blacklistés).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReinitialisationMotDePasseRequete'
+            example:
+              jeton: "eyJ..."
+              nouveau_mot_de_passe: NouveauMotDePasse2!
+      responses:
+        '200':
+          description: Mot de passe réinitialisé.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Mot de passe réinitialisé. Vos sessions actives ont été fermées."
+        '400':
+          description: Jeton invalide ou expiré (VALIDATION_ERREUR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: VALIDATION_ERREUR
+                message: "Lien de réinitialisation invalide ou expiré."
+                erreurs:
+                  jeton: ["Jeton invalide ou expiré."]
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /auth/mot-de-passe:
+    patch:
+      tags: [Authentification]
+      operationId: authChangementMotDePasse
+      summary: Changement du mot de passe (connecté)
+      description: |
+        Change le mot de passe de l'utilisateur connecté après vérification de
+        l'ancien mot de passe. Les autres sessions ne sont pas invalidées.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangementMotDePasseRequete'
+            example:
+              ancien_mot_de_passe: MotDePasseFort1!
+              nouveau_mot_de_passe: MotDePasseFort2!
+      responses:
+        '200':
+          description: Mot de passe modifié.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Mot de passe modifié avec succès."
+        '400':
+          description: Ancien mot de passe incorrect ou nouveau mot de passe trop faible (VALIDATION_ERREUR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: VALIDATION_ERREUR
+                message: "Certains champs sont invalides."
+                erreurs:
+                  ancien_mot_de_passe: ["Mot de passe actuel incorrect."]
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /utilisateurs:
+    get:
+      tags: [Utilisateurs]
+      operationId: listeUtilisateurs
+      summary: Liste paginée des utilisateurs
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Filtres : `role`, `statut_compte`,
+        recherche textuelle `q` (nom, email ou matricule). Pagination standard.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          required: false
+          description: Filtre par rôle.
+          schema:
+            $ref: '#/components/schemas/RoleEnum'
+        - name: statut_compte
+          in: query
+          required: false
+          description: Filtre par statut de compte.
+          schema:
+            $ref: '#/components/schemas/StatutCompteEnum'
+        - name: q
+          in: query
+          required: false
+          description: Recherche dans nom, email et matricule.
+          schema:
+            type: string
+            example: MEKONTSO
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Page d'utilisateurs.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/UtilisateurResume'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 12
+                    matricule: "24G00333"
+                    email: mebael.mekontso@univ-douala.cm
+                    nom: MEKONTSO
+                    prenom: MEBAEL
+                    role: ETUDIANT
+                    statut_compte: ACTIF
+                    email_verifie: true
+                    date_creation: "2026-09-15T08:30:00Z"
+                meta:
+                  pagination:
+                    page: 1
+                    pages: 3
+                    total: 52
+                    taille_page: 20
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /utilisateurs/{id}:
+    get:
+      tags: [Utilisateurs]
+      operationId: detailUtilisateur
+      summary: Détail d'un utilisateur
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Renvoie le détail complet avec les
+        avertissements reçus et les documents publiés.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Détail de l'utilisateur.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/UtilisateurDetail'
+              example:
+                succes: true
+                donnees:
+                  id: 12
+                  matricule: "24G00333"
+                  email: mebael.mekontso@univ-douala.cm
+                  nom: MEKONTSO
+                  prenom: MEBAEL
+                  role: ETUDIANT
+                  statut_compte: ACTIF
+                  email_verifie: true
+                  date_creation: "2026-09-15T08:30:00Z"
+                  promotion: {id: 7, niveau: 3, annee_academique: "2026-2027"}
+                  avertissements:
+                    - id: 2
+                      motif: "Publication d'un contenu hors périmètre académique."
+                      date_avertissement: "2026-10-02T10:15:00Z"
+                      emetteur: {id: 3, nom: NDONGO, prenom: SIMON}
+                  documents_publies:
+                    - id: 45
+                      titre: "Ancien sujet — Algorithmique 2025"
+                      statut: VALIDE
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    patch:
+      tags: [Utilisateurs]
+      operationId: modifierUtilisateur
+      summary: Modifier un utilisateur
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Permet de modifier le rôle
+        (attribution des rôles autres qu'ETUDIANT), le statut de compte
+        (ACTIF / SUSPENDU — réactivation après suspension) et les
+        informations du compte. Jamais accessible aux autres rôles.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UtilisateurModification'
+            example:
+              role: MODERATEUR
+              statut_compte: ACTIF
+      responses:
+        '200':
+          description: Utilisateur modifié.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/UtilisateurDetail'
+              example:
+                succes: true
+                donnees:
+                  id: 12
+                  matricule: "24G00333"
+                  email: mebael.mekontso@univ-douala.cm
+                  nom: MEKONTSO
+                  prenom: MEBAEL
+                  role: MODERATEUR
+                  statut_compte: ACTIF
+                  email_verifie: true
+                  date_creation: "2026-09-15T08:30:00Z"
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    delete:
+      tags: [Utilisateurs]
+      operationId: supprimerUtilisateur
+      summary: Supprimer un compte
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Effets : **anonymisation de
+        l'auteur** sur ses documents valides (conservés, auteur rendu
+        anonyme), **suppression des dépôts en attente** (fichiers inclus),
+        traçage complet au journal. Action irréversible.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Compte supprimé et données traitées.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Compte supprimé. 6 documents valides anonymisés, 2 dépôts en attente supprimés."
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /utilisateurs/{id}/avertissements:
+    get:
+      tags: [Utilisateurs]
+      operationId: avertissementsUtilisateur
+      summary: Historique des avertissements d'un utilisateur
+      description: Réservé au rôle **ADMINISTRATEUR**. Liste paginée des avertissements reçus par l'utilisateur (émetteur, motif, date).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Historique paginé des avertissements.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Avertissement'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 2
+                    motif: "Publication d'un contenu hors périmètre académique."
+                    date_avertissement: "2026-10-02T10:15:00Z"
+                    utilisateur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                    emetteur: {id: 3, nom: NDONGO, prenom: SIMON}
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /departements:
+    get:
+      tags: [Referentiels]
+      operationId: listeDepartements
+      summary: Liste des départements
+      description: |
+        Authentifié. Référentiel académique : départements avec compteurs de
+        documents. Alimente l'explorateur et le formulaire d'indexation.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Liste des départements.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Departement'
+              example:
+                succes: true
+                donnees:
+                  - id: 1
+                    code: INFO
+                    nom: "Département Génie Informatique"
+                    nombre_documents: 128
+                  - id: 2
+                    code: GEL
+                    nom: "Département Génie Électrique"
+                    nombre_documents: 76
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /filieres:
+    get:
+      tags: [Referentiels]
+      operationId: listeFilieres
+      summary: Filières d'un département
+      description: "Authentifié. Filières d'un département (type_cursus inclus : TC1, TC2, INGENIEUR)."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: departement_id
+          in: query
+          required: true
+          description: Identifiant du département.
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Liste des filières du département.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Filiere'
+              example:
+                succes: true
+                donnees:
+                  - id: 3
+                    code: GI-ING
+                    nom: "Génie Informatique (cycle ingénieur)"
+                    type_cursus: INGENIEUR
+                    id_departement: 1
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /promotions:
+    get:
+      tags: [Referentiels]
+      operationId: listePromotions
+      summary: Promotions d'une filière
+      description: Authentifié. Promotions d'une filière (niveau, année académique).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: filiere_id
+          in: query
+          required: true
+          description: Identifiant de la filière.
+          schema:
+            type: integer
+            example: 3
+      responses:
+        '200':
+          description: Liste des promotions de la filière.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Promotion'
+              example:
+                succes: true
+                donnees:
+                  - id: 7
+                    niveau: 3
+                    annee_academique: "2026-2027"
+                    id_filiere: 3
+                  - id: 8
+                    niveau: 3
+                    annee_academique: "2025-2026"
+                    id_filiere: 3
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /modules:
+    get:
+      tags: [Referentiels]
+      operationId: listeModules
+      summary: Modules d'une filière
+      description: Authentifié. Modules d'une filière (niveau inclus). Alimente l'indexation module par module.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: filiere_id
+          in: query
+          required: true
+          description: Identifiant de la filière.
+          schema:
+            type: integer
+            example: 3
+      responses:
+        '200':
+          description: Liste des modules de la filière.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Module'
+              example:
+                succes: true
+                donnees:
+                  - id: 15
+                    code: ALGO3
+                    nom: "Algorithmique avancée"
+                    niveau: 3
+                    id_filiere: 3
+                  - id: 16
+                    code: BD3
+                    nom: "Bases de données"
+                    niveau: 3
+                    id_filiere: 3
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /referentiels:
+    get:
+      tags: [Referentiels]
+      operationId: referentiels
+      summary: Référentiels d'indexation
+      description: |
+        Authentifié. Renvoie d'un seul appel : types de documents (avec
+        `visibilite_defaut`), extensions autorisées, règles type/extension et
+        années académiques disponibles. Alimente le formulaire d'indexation du
+        dépôt et le scan. Les valeurs proviennent de la configuration
+        (points ouverts P1 et P2).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Référentiels complets.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Referentiels'
+              example:
+                succes: true
+                donnees:
+                  types_documents:
+                    - {id: 1, code: COURS, libelle: "Cours", visibilite_defaut: PROMOTION}
+                    - {id: 3, code: ANCIEN_SUJET, libelle: "Ancien sujet d'examen", visibilite_defaut: FILIERE}
+                  extensions:
+                    - {id: 1, code: pdf, mime_type: application/pdf}
+                    - {id: 2, code: docx, mime_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+                  regles_type_extension:
+                    - {id_type_document: 1, id_extension: 1}
+                    - {id_type_document: 1, id_extension: 2}
+                  annees_academiques: ["2024-2025", "2025-2026", "2026-2027"]
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /documents:
+    get:
+      tags: [Documents]
+      operationId: rechercheDocuments
+      summary: Recherche multicritère de documents
+      description: |
+        Authentifié. Recherche multicritère avec **filtre d'accès par
+        visibilité appliqué côté serveur** (matrice rôle × visibilité). Le
+        filtre `statut` n'est disponible que pour MODERATEUR et
+        ADMINISTRATEUR. Triage : `tri=recent` (défaut), `tri=pertinence` (si
+        `q` fourni), `tri=ancien`, `tri=titre`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Recherche plein texte sur titre et description.
+          schema:
+            type: string
+            example: algorithmique
+        - name: type
+          in: query
+          required: false
+          description: Identifiant du type de document.
+          schema:
+            type: integer
+            example: 1
+        - name: departement
+          in: query
+          required: false
+          description: Identifiant du département.
+          schema:
+            type: integer
+            example: 1
+        - name: filiere
+          in: query
+          required: false
+          description: Identifiant de la filière.
+          schema:
+            type: integer
+            example: 3
+        - name: promotion
+          in: query
+          required: false
+          description: Identifiant de la promotion.
+          schema:
+            type: integer
+            example: 7
+        - name: module
+          in: query
+          required: false
+          description: Identifiant du module.
+          schema:
+            type: integer
+            example: 15
+        - name: annee_academique
+          in: query
+          required: false
+          description: Année académique (ex. 2026-2027).
+          schema:
+            type: string
+            example: "2026-2027"
+        - name: origine
+          in: query
+          required: false
+          description: Filtre par origine du document.
+          schema:
+            $ref: '#/components/schemas/OrigineEnum'
+        - name: statut
+          in: query
+          required: false
+          description: "Filtre par statut — réservé aux MODERATEUR et ADMINISTRATEUR (403 pour les autres rôles)."
+          schema:
+            $ref: '#/components/schemas/StatutDocumentEnum'
+        - $ref: '#/components/parameters/TriParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Page de résultats (documents accessibles selon la visibilité).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DocumentResume'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 45
+                    titre: "Cours — Algorithmique avancée (chapitres 1 à 4)"
+                    statut: VALIDE
+                    visibilite: PROMOTION
+                    origine: IMPORT
+                    annee_academique: "2026-2027"
+                    type: {id: 1, code: COURS, libelle: "Cours"}
+                    auteur: {id: 5, nom: TCHOUPO, prenom: ALAIN}
+                    version_courante: {id: 78, numero_version: 1, taille_octets: 2048576}
+                    date_creation: "2026-11-20T09:00:00Z"
+                    date_mise_a_jour: "2026-11-20T09:00:00Z"
+                    nombre_commentaires: 3
+                meta:
+                  pagination: {page: 1, pages: 2, total: 24, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Filtre statut utilisé par un rôle non autorisé (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: PERMISSION_REFUSEE
+                message: "Le filtre statut est réservé aux modérateurs et administrateurs."
+                erreurs: {}
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    post:
+      tags: [Documents]
+      operationId: depotDocument
+      summary: Dépôt d'un document (nouveau document)
+      description: |
+        Rôle **ETUDIANT et au-delà**. Upload multipart avec contrôles serveur :
+        extension et MIME vérifiés contre REGLE_TYPE_EXTENSION, plateau
+        **20 Mo**, hash **SHA-256** calculé côté serveur avec **détection de
+        doublons par utilisateur** (409 CONFLIT si le même utilisateur a déjà
+        déposé un fichier identique).
+        Crée la **version v1** : statut `EN_ATTENTE` (décision D5) pour un
+        étudiant, `VALIDE` directement pour un ENSEIGNANT (journalisé comme
+        publication directe). Notifie les modérateurs du périmètre.
+        Un document = une indexation académique obligatoire
+        (type + promotion/module/département + visibilité + année académique).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DepotDocumentMultipart'
+      responses:
+        '201':
+          description: Document créé (version v1 en attente ou validée).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Document'
+              example:
+                succes: true
+                donnees:
+                  id: 91
+                  titre: "TD corrigés — Bases de données (chapitre 2)"
+                  description: "Exercices corrigés de normalisation et SQL."
+                  statut: EN_ATTENTE
+                  visibilite: PROMOTION
+                  origine: IMPORT
+                  annee_academique: "2026-2027"
+                  type: {id: 2, code: FICHE_TD, libelle: "Fiche de TD"}
+                  auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                  promotion: {id: 7, niveau: 3, annee_academique: "2026-2027"}
+                  module: {id: 16, code: BD3, nom: "Bases de données"}
+                  departement: {id: 1, code: INFO, nom: "Département Génie Informatique"}
+                  version_courante: {id: 102, numero_version: 1, taille_octets: 512000}
+                  date_expiration_rejet: null
+                  date_creation: "2026-12-09T10:12:00Z"
+                  date_mise_a_jour: "2026-12-09T10:12:00Z"
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '409':
+          description: Doublon détecté (même SHA-256 chez le même utilisateur) (CONFLIT).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: CONFLIT
+                message: "Un document identique existe déjà dans vos dépôts."
+                erreurs:
+                  fichier: ["Empreinte SHA-256 identique à un document déjà déposé par vous."]
+        '413':
+          $ref: '#/components/responses/Reponse413'
+        '415':
+          $ref: '#/components/responses/Reponse415'
+        '429':
+          $ref: '#/components/responses/Reponse429'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /documents/{id}:
+    get:
+      tags: [Documents]
+      operationId: detailDocument
+      summary: Fiche complète d'un document
+      description: |
+        Selon accès (matrice visibilité). Renvoie les métadonnées, la version
+        courante et l'historique des statuts.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Fiche du document.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Document'
+              example:
+                succes: true
+                donnees:
+                  id: 91
+                  titre: "TD corrigés — Bases de données (chapitre 2)"
+                  description: "Exercices corrigés de normalisation et SQL."
+                  statut: REJETE
+                  visibilite: PROMOTION
+                  origine: IMPORT
+                  annee_academique: "2026-2027"
+                  type: {id: 2, code: FICHE_TD, libelle: "Fiche de TD"}
+                  auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                  promotion: {id: 7, niveau: 3, annee_academique: "2026-2027"}
+                  module: {id: 16, code: BD3, nom: "Bases de données"}
+                  departement: {id: 1, code: INFO, nom: "Département Génie Informatique"}
+                  version_courante: {id: 102, numero_version: 1, taille_octets: 512000}
+                  date_expiration_rejet: "2026-12-11T10:00:00Z"
+                  nombre_rejets_consecutifs: 1
+                  historique_statuts:
+                    - {statut: EN_ATTENTE, date: "2026-12-09T10:12:00Z", acteur: null, motif: null}
+                    - {statut: REJETE, date: "2026-12-09T16:40:00Z", acteur: {id: 3, nom: NDONGO, prenom: SIMON}, motif: "Pages manquantes : chapitre 2 incomplet."}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Document hors visibilité de l'utilisateur (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: PERMISSION_REFUSEE
+                message: "Vous n'avez pas accès à ce document."
+                erreurs: {}
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    patch:
+      tags: [Documents]
+      operationId: modifierDocument
+      summary: Modifier les métadonnées d'indexation
+      description: |
+        Auteur du document tant qu'il est `EN_ATTENTE`, ou ADMINISTRATEUR.
+        Modifie uniquement les métadonnées d'indexation (titre, description,
+        type, promotion, module, département, visibilité, année). Un document
+        `VALIDE` ne change pas de fichier par ce chemin : il faut déposer une
+        **nouvelle version** (403 sinon).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentModification'
+            example:
+              titre: "TD corrigés — Bases de données (chapitres 1 et 2)"
+              visibilite: FILIERE
+      responses:
+        '200':
+          description: Métadonnées mises à jour.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Ni auteur en attente, ni admin (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: PERMISSION_REFUSEE
+                message: "Modification réservée à l'auteur d'un document en attente ou à l'administrateur. Pour changer le fichier d'un document validé, déposez une nouvelle version."
+                erreurs: {}
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    delete:
+      tags: [Documents]
+      operationId: supprimerDocument
+      summary: Suppression définitive d'un document
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Supprime le document, toutes ses
+        versions et les fichiers du stockage. Tracé au journal.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Document supprimé.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Document supprimé définitivement (2 versions, fichiers inclus)."
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /documents/{id}/versions:
+    get:
+      tags: [Versions]
+      operationId: versionsDocument
+      summary: Historique des versions d'un document
+      description: Selon accès. Liste paginée des versions (numéro, auteur, taille, hash, statut, dates).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Historique des versions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/VersionResume'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 102
+                    numero_version: 1
+                    taille_octets: 512000
+                    hash_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                    statut: VALIDE
+                    date_depot: "2026-12-09T10:12:00Z"
+                    auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                    commentaire: "Dépôt initial"
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    post:
+      tags: [Versions]
+      operationId: nouvelleVersion
+      summary: Déposer une nouvelle version
+      description: |
+        Auteur du document. Upload multipart (fichier + commentaire). Mêmes
+        contrôles que le dépôt initial (extension, MIME, 20 Mo, doublon SHA-256
+        par utilisateur). Si le document était `REJETE` dans sa fenêtre de
+        48 h : la fenêtre **s'annule** (`date_expiration_rejet` = null) et la
+        nouvelle version repasse `EN_ATTENTE` (enseignant : VALIDE direct).
+        Si 3 rejets consécutifs ont été atteints : le redépôt est **fermé**
+        (409 CONFLIT — D6).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NouvelleVersionMultipart'
+      responses:
+        '201':
+          description: Nouvelle version créée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/VersionDocument'
+              example:
+                succes: true
+                donnees:
+                  id: 118
+                  numero_version: 2
+                  nom_fichier: "td-bd-ch2-complet.pdf"
+                  taille_octets: 614400
+                  hash_sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                  statut: EN_ATTENTE
+                  commentaire: "Ajout des pages manquantes du chapitre 2"
+                  date_depot: "2026-12-10T09:05:00Z"
+                  id_document: 91
+                  auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Utilisateur non auteur du document (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: PERMISSION_REFUSEE
+                message: "Seul l'auteur peut déposer une nouvelle version."
+                erreurs: {}
+        '409':
+          description: Redépôt fermé après 3 rejets consécutifs, ou doublon SHA-256 (CONFLIT).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: CONFLIT
+                message: "Le redépôt est fermé après 3 rejets consécutifs. Contactez un modérateur."
+                erreurs: {}
+        '413':
+          $ref: '#/components/responses/Reponse413'
+        '415':
+          $ref: '#/components/responses/Reponse415'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /versions/{id}:
+    get:
+      tags: [Versions]
+      operationId: detailVersion
+      summary: Détail d'une version
+      description: Selon accès (visibilité du document parent). Détail complet d'une version.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Détail de la version.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/VersionDocument'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /versions/{id}/telechargement:
+    get:
+      tags: [Versions]
+      operationId: telechargerVersion
+      summary: Télécharger une version (URL signée)
+      description: |
+        Selon accès. Vérifie les droits puis renvoie **302** vers une URL
+        signée du stockage objet valable **5 minutes** (D4) ; en développement,
+        renvoie directement le flux protégé (200). La consultation est
+        **comptabilisée au journal**.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '302':
+          description: Redirection vers l'URL signée (5 minutes) — production.
+          headers:
+            Location:
+              description: URL signée à durée limitée (5 min).
+              schema:
+                type: string
+                format: uri
+                example: "https://r2.docuware.example/docuware/versions/118/td-bd-ch2.pdf?X-Expires=1730000000&X-Signature=abc123"
+        '200':
+          description: Flux du fichier (mode développement uniquement).
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Accès refusé selon la visibilité du document (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /versions/{id}/apercu:
+    get:
+      tags: [Versions]
+      operationId: apercuVersion
+      summary: Aperçu inline d'une version
+      description: |
+        Selon accès. Même contrôle que le téléchargement ; renvoie le fichier
+        avec `Content-Disposition: inline` pour la visionneuse du front
+        (prod : 302 vers URL signée avec disposition inline).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Contenu inline du fichier (visionneuse).
+        '302':
+          description: Redirection vers l'URL signée inline (production).
+          headers:
+            Location:
+              description: URL signée à durée limitée (5 min), disposition inline.
+              schema:
+                type: string
+                format: uri
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /documents/{id}/commentaires:
+    get:
+      tags: [Documents]
+      operationId: commentairesDocument
+      summary: Commentaires d'un document
+      description: Selon accès. Renvoie uniquement les commentaires **VALIDES** (modération préalable), paginés, les plus récents d'abord.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Commentaires validés.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Commentaire'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 34
+                    contenu: "Merci, le corrigé de l'exercice 4 est très clair."
+                    date_depot: "2026-12-09T11:00:00Z"
+                    statut_moderation: VALIDE
+                    id_document: 91
+                    auteur: {id: 14, nom: EKOUMA, prenom: LORRAINE}
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    post:
+      tags: [Documents]
+      operationId: publierCommentaire
+      summary: Publier un commentaire
+      description: |
+        Selon accès. Crée un commentaire statut `EN_ATTENTE` de modération
+        (les commentaires sont modérés avant affichage). Le modérateur du
+        périmètre le validera via `POST /commentaires/{id}/decision`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentaireCreation'
+            example:
+              contenu: "Merci, le corrigé de l'exercice 4 est très clair."
+      responses:
+        '201':
+          description: Commentaire créé (en attente de modération).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Commentaire'
+              example:
+                succes: true
+                donnees:
+                  id: 35
+                  contenu: "Merci, le corrigé de l'exercice 4 est très clair."
+                  date_depot: "2026-12-09T12:30:00Z"
+                  statut_moderation: EN_ATTENTE
+                  id_document: 91
+                  auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /documents/{id}/archivage:
+    post:
+      tags: [Documents]
+      operationId: archiverDocument
+      summary: Archiver un document
+      description: |
+        MODERATEUR du périmètre ou ADMINISTRATEUR. Passe le document en
+        statut `ARCHIVE` : il reste consultable mais **sort des résultats
+        courants** de la recherche. Tracé au journal.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Document archivé.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Document'
+              example:
+                succes: true
+                donnees:
+                  id: 45
+                  titre: "Cours — Algorithmique avancée (ancienne édition 2024-2025)"
+                  statut: ARCHIVE
+                  visibilite: PROMOTION
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /validation/bannette:
+    get:
+      tags: [Validation]
+      operationId: bannetteValidation
+      summary: Bannette de validation du modérateur
+      description: |
+        Rôle **MODERATEUR**. Versions `EN_ATTENTE` du **périmètre** du
+        modérateur. Le filtre `statut` alimente les onglets de l'interface
+        (EN_ATTENTE / VALIDE / REJETE) et inclut les documents
+        VALIDE / REJETE récents du périmètre.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: statut
+          in: query
+          required: false
+          description: Onglet de la bannette (défaut EN_ATTENTE).
+          schema:
+            $ref: '#/components/schemas/StatutDocumentEnum'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Bannette du périmètre.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BannetteItem'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id_version: 102
+                    date_depot: "2026-12-09T10:12:00Z"
+                    document:
+                      id: 91
+                      titre: "TD corrigés — Bases de données (chapitre 2)"
+                      statut: EN_ATTENTE
+                      visibilite: PROMOTION
+                      origine: IMPORT
+                      annee_academique: "2026-2027"
+                      type: {id: 2, code: FICHE_TD, libelle: "Fiche de TD"}
+                      auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                      version_courante: {id: 102, numero_version: 1, taille_octets: 512000}
+                      date_creation: "2026-12-09T10:12:00Z"
+                      date_mise_a_jour: "2026-12-09T10:12:00Z"
+                      nombre_commentaires: 0
+                    version:
+                      id: 102
+                      numero_version: 1
+                      taille_octets: 512000
+                      hash_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                      statut: EN_ATTENTE
+                      date_depot: "2026-12-09T10:12:00Z"
+                      auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                      commentaire: "Dépôt initial"
+                    auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /versions/{id}/decision:
+    post:
+      tags: [Validation]
+      operationId: decisionVersion
+      summary: Décision de validation sur une version
+      description: |
+        MODERATEUR du **périmètre** du document (ou ADMINISTRATEUR). Corps :
+        `decision` (VALIDE / REJETE) et `motif` (recommandé pour REJETE).
+
+        - **VALIDE** : publication selon la visibilité + notification
+          in-app/email au périmètre cible (NOUVEAU_DOCUMENT, avec lien de
+          téléchargement). Traçage au journal.
+        - **REJETE** : statut REJETE + `date_expiration_rejet` = maintenant
+          + 48 h + notification DEPOT_REJETE au auteur avec **motif et date
+          limite**. Au 3e rejet consécutif : redépôt fermé et suppression à
+          l'expiration (D6).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequete'
+            example:
+              decision: REJETE
+              motif: "Pages manquantes : chapitre 2 incomplet."
+      responses:
+        '200':
+          description: Décision enregistrée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/DecisionReponse'
+              example:
+                succes: true
+                donnees:
+                  validation:
+                    id: 57
+                    decision: REJETE
+                    motif: "Pages manquantes : chapitre 2 incomplet."
+                    date_decision: "2026-12-09T16:40:00Z"
+                    id_version: 102
+                    moderateur: {id: 3, nom: NDONGO, prenom: SIMON}
+                  document:
+                    id: 91
+                    statut: REJETE
+                    date_expiration_rejet: "2026-12-11T16:40:00Z"
+                    nombre_rejets_consecutifs: 1
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Document hors périmètre du modérateur (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: PERMISSION_REFUSEE
+                message: "Ce document est hors de votre périmètre de modération."
+                erreurs: {}
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '409':
+          description: Version déjà traitée (CONFLIT).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: CONFLIT
+                message: "Cette version a déjà fait l'objet d'une décision."
+                erreurs: {}
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /scan:
+    post:
+      tags: [Scan]
+      operationId: lancerScan
+      summary: Scan de documents papier (photos → PDF → OCR)
+      description: |
+        Rôle **ETUDIANT et au-delà**. Upload multipart de **1 à 5 images**
+        (jpg/png) + métadonnées partielles. L'API **assemble le PDF**
+        (origine `SCAN` — point ouvert P3), crée le document `EN_ATTENTE`
+        (enseignant : VALIDE) et **lance le job OCR** asynchrone du
+        microservice PaddleOCR (D12). Retourne le document créé et
+        l'identifiant du job à suivre via `GET /scan/{id}`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScanMultipart'
+      responses:
+        '201':
+          description: Document de scan créé et job OCR lancé.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/ScanCreationReponse'
+              example:
+                succes: true
+                donnees:
+                  document:
+                    id: 95
+                    titre: "Cours scanné — Réseaux (chapitre 1)"
+                    statut: EN_ATTENTE
+                    visibilite: PROMOTION
+                    origine: SCAN
+                    annee_academique: "2026-2027"
+                    type: {id: 1, code: COURS, libelle: "Cours"}
+                    auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                    version_courante: {id: 110, numero_version: 1, taille_octets: 1024000}
+                    date_creation: "2026-12-09T14:00:00Z"
+                    date_mise_a_jour: "2026-12-09T14:00:00Z"
+                  scan_job:
+                    id: 41
+                    statut: EN_COURS
+        '400':
+          description: Nombre d'images invalide (0 ou > 5) ou image illisible (VALIDATION_ERREUR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '413':
+          $ref: '#/components/responses/Reponse413'
+        '415':
+          $ref: '#/components/responses/Reponse415'
+        '429':
+          $ref: '#/components/responses/Reponse429'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /scan/{id}:
+    get:
+      tags: [Scan]
+      operationId: statutScan
+      summary: Statut du job OCR
+      description: |
+        **Auteur** du scan uniquement. Statut du job (EN_COURS / TERMINE /
+        ECHEC) et, si terminé, **texte extrait** + **suggestions
+        d'indexation** (titre suggéré, type détecté). L'auteur complète ensuite
+        l'indexation via `PATCH /documents/{id}`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Statut du job OCR.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/ScanJob'
+              example:
+                succes: true
+                donnees:
+                  id: 41
+                  statut: TERMINE
+                  date_creation: "2026-12-09T14:00:05Z"
+                  date_fin: "2026-12-09T14:02:31Z"
+                  texte_extrait: "CHAPITRE 1 — INTRODUCTION AUX RESEAUX ...\n1.1 Notions de base ..."
+                  suggestions:
+                    titre_suggere: "Cours — Introduction aux réseaux (chapitre 1)"
+                    type_suggere: {id: 1, code: COURS, libelle: "Cours"}
+                  id_document: 95
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Scan non détenu par l'utilisateur (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listeNotifications
+      summary: Notifications du destinataire
+      description: |
+        Authentifié. Notifications **du destinataire connecté**, paginées, les
+        plus récentes d'abord. Filtre `lu` (true / false) pour le badge de
+        notifications non lues.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lu
+          in: query
+          required: false
+          description: Filtre par état de lecture.
+          schema:
+            type: boolean
+            example: false
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Page de notifications.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Notification'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 214
+                    type: DEPOT_REJETE
+                    contenu: "Votre document « TD corrigés — Bases de données (chapitre 2) » a été rejeté : Pages manquantes : chapitre 2 incomplet. Vous pouvez corriger ou contester jusqu'au 11/12/2026 à 16:40."
+                    date_envoi: "2026-12-09T16:40:05Z"
+                    lu: false
+                    lien: "/documents/91"
+                    id_destinataire: 12
+                meta:
+                  pagination: {page: 1, pages: 1, total: 4, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /notifications/{id}/lecture:
+    post:
+      tags: [Notifications]
+      operationId: marquerNotificationLue
+      summary: Marquer une notification comme lue
+      description: "**Destinataire** de la notification uniquement. Passe `lu` à true."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Notification marquée comme lue.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Notification'
+              example:
+                succes: true
+                donnees:
+                  id: 214
+                  type: DEPOT_REJETE
+                  contenu: "Votre document « TD corrigés — Bases de données (chapitre 2) » a été rejeté."
+                  date_envoi: "2026-12-09T16:40:05Z"
+                  lu: true
+                  lien: "/documents/91"
+                  id_destinataire: 12
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /notifications/lecture-totale:
+    post:
+      tags: [Notifications]
+      operationId: marquerToutLu
+      summary: Marquer toutes les notifications comme lues
+      description: Authentifié. Marque toutes les notifications du destinataire comme lues et renvoie le nombre concerné.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Toutes les notifications sont lues.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "4 notifications marquées comme lues."
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /annonces:
+    get:
+      tags: [Annonces]
+      operationId: listeAnnonces
+      summary: Annonces visibles
+      description: |
+        Authentifié. Annonces visibles par l'utilisateur (annonces ciblées sur
+        un groupe auquel il appartient : classe, promotion, filière ou
+        département), les plus récentes d'abord, paginées.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Page d'annonces visibles.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Annonce'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 9
+                    titre: "Examen d'algorithmique — salle et horaires"
+                    contenu: "L'examen aura lieu le 15/12/2026 de 08h à 10h en salle A2. Calculatrices non programmables autorisées."
+                    date_publication: "2026-12-08T09:00:00Z"
+                    auteur: {id: 5, nom: TCHOUPO, prenom: ALAIN}
+                    type_cible: PROMOTION
+                    id_cible: 7
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    post:
+      tags: [Annonces]
+      operationId: publierAnnonce
+      summary: Publier une annonce
+      description: |
+        Rôles **MODERATEUR / ENSEIGNANT / ADMINISTRATEUR**. Corps : titre,
+        contenu, type_cible (CLASSE / PROMOTION / FILIERE / DEPARTEMENT) et
+        id_cible. Le groupe cible est notifié (in-app + email). Un
+        MODERATEUR ne peut cibler que des groupes **dans son périmètre**
+        (403 sinon).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnonceCreation'
+            example:
+              titre: "Examen d'algorithmique — salle et horaires"
+              contenu: "L'examen aura lieu le 15/12/2026 de 08h à 10h en salle A2. Calculatrices non programmables autorisées."
+              type_cible: PROMOTION
+              id_cible: 7
+      responses:
+        '201':
+          description: Annonce publiée et groupe notifié.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Annonce'
+              example:
+                succes: true
+                donnees:
+                  id: 9
+                  titre: "Examen d'algorithmique — salle et horaires"
+                  contenu: "L'examen aura lieu le 15/12/2026 de 08h à 10h en salle A2. Calculatrices non programmables autorisées."
+                  date_publication: "2026-12-08T09:00:00Z"
+                  auteur: {id: 5, nom: TCHOUPO, prenom: ALAIN}
+                  type_cible: PROMOTION
+                  id_cible: 7
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          description: Cible hors périmètre pour un modérateur (PERMISSION_REFUSEE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /annonces/{id}:
+    delete:
+      tags: [Annonces]
+      operationId: supprimerAnnonce
+      summary: Supprimer une annonce
+      description: |
+        **ADMINISTRATEUR** (toutes les annonces) ou **auteur** (ses propres
+        annonces). Suppression tracée au journal.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Annonce supprimée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Annonce supprimée."
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /moderation/avertissements:
+    post:
+      tags: [Moderation]
+      operationId: creerAvertissement
+      summary: Créer un avertissement
+      description: |
+        Rôle **MODERATEUR**. Corps : `id_utilisateur` et `motif`. Crée un
+        avertissement et notifie l'étudiant. **Au 3e avertissement** : la
+        suspension du compte est **automatique** + notification
+        COMPTE_SUSPENDU + action tracée au journal (réactivation par l'admin
+        via `PATCH /utilisateurs/{id}`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvertissementCreation'
+            example:
+              id_utilisateur: 12
+              motif: "Répétition de commentaires hors sujet malgré un premier rappel."
+      responses:
+        '201':
+          description: Avertissement créé (suspension automatique au 3e).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/AvertissementReponse'
+              example:
+                succes: true
+                donnees:
+                  avertissement:
+                    id: 5
+                    motif: "Répétition de commentaires hors sujet malgré un premier rappel."
+                    date_avertissement: "2026-12-09T15:20:00Z"
+                    utilisateur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                    emetteur: {id: 3, nom: NDONGO, prenom: SIMON}
+                  compteur_avertissements: 2
+                  compte_suspendu: false
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /moderation/commentaires:
+    get:
+      tags: [Moderation]
+      operationId: fileCommentaires
+      summary: File des commentaires à modérer
+      description: |
+        Rôle **MODERATEUR**. File des commentaires `EN_ATTENTE` du **périmètre**
+        du modérateur, avec le document associé, paginée.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: File de modération des commentaires.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CommentaireModeration'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 35
+                    contenu: "Merci, le corrigé de l'exercice 4 est très clair."
+                    date_depot: "2026-12-09T12:30:00Z"
+                    statut_moderation: EN_ATTENTE
+                    id_document: 91
+                    auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+                    document: {id: 91, titre: "TD corrigés — Bases de données (chapitre 2)"}
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /commentaires/{id}/decision:
+    post:
+      tags: [Moderation]
+      operationId: decisionCommentaire
+      summary: Décision de modération d'un commentaire
+      description: |
+        MODERATEUR du **périmètre** du document (ou ADMINISTRATEUR). Corps :
+        `decision` (VALIDE / REJETE) et `motif` optionnel. VALIDE : le
+        commentaire devient visible. REJETE : le commentaire reste masqué et
+        une notification est envoyée à l'auteur (avec motif).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequete'
+            example:
+              decision: VALIDE
+      responses:
+        '200':
+          description: Décision enregistrée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Commentaire'
+              example:
+                succes: true
+                donnees:
+                  id: 35
+                  contenu: "Merci, le corrigé de l'exercice 4 est très clair."
+                  date_depot: "2026-12-09T12:30:00Z"
+                  statut_moderation: VALIDE
+                  id_document: 91
+                  auteur: {id: 12, nom: MEKONTSO, prenom: MEBAEL}
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '409':
+          description: Commentaire déjà modéré (CONFLIT).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /moderation/requetes:
+    get:
+      tags: [Moderation]
+      operationId: listeRequetes
+      summary: Liste des requêtes des modérateurs
+      description: Réservé au rôle **ADMINISTRATEUR**. Requêtes des modérateurs (et contestations d'auteurs), filtre par statut, paginées.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: statut
+          in: query
+          required: false
+          description: Filtre par statut de la requête.
+          schema:
+            $ref: '#/components/schemas/StatutRequeteEnum'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Page de requêtes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RequeteModerateur'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 18
+                    type: SUPPRESSION_DOCUMENT
+                    motif: "Document obsolète doublement publié (édition 2024-2025)."
+                    statut: EN_ATTENTE
+                    decision_admin: null
+                    date_creation: "2026-12-09T09:30:00Z"
+                    moderateur: {id: 3, nom: NDONGO, prenom: SIMON}
+                    document: {id: 45, titre: "Cours — Algorithmique avancée (ancienne édition)"}
+                    utilisateur_cible: null
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    post:
+      tags: [Moderation]
+      operationId: creerRequete
+      summary: Créer une requête (modérateur) ou une contestation (auteur)
+      description: |
+        Deux cas d'usage :
+
+        - **MODERATEUR** : `type` = SUPPRESSION_DOCUMENT ou SUPPRESSION_COMPTE
+          + `motif` + `id_document` ou `id_utilisateur_cible`. Transmise à
+          l'admin pour décision.
+        - **AUTEUR d'un document rejeté** : `type` = CONTESTATION_REJET +
+          `motif` + `id_document`, **dans la fenêtre de 48 h** (ajout acté I2).
+          La contestation est transférée à l'admin ; si l'admin l'accepte, le
+          document repasse en circuit (`EN_ATTENTE`) et la fenêtre s'annule.
+          Hors délai : 409 CONFLIT.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequeteCreation'
+            example:
+              type: CONTESTATION_REJET
+              motif: "Le chapitre 2 était complet ; les pages manquantes sont un problème de rendu de ma visionneuse."
+              id_document: 91
+      responses:
+        '201':
+          description: Requete créée et transmise à l'admin.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/RequeteModerateur'
+              example:
+                succes: true
+                donnees:
+                  id: 22
+                  type: CONTESTATION_REJET
+                  motif: "Le chapitre 2 était complet ; les pages manquantes sont un problème de rendu de ma visionneuse."
+                  statut: EN_ATTENTE
+                  decision_admin: null
+                  date_creation: "2026-12-09T17:10:00Z"
+                  moderateur: null
+                  document: {id: 91, titre: "TD corrigés — Bases de données (chapitre 2)"}
+                  utilisateur_cible: null
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '409':
+          description: Contestation hors délai de 48 h (CONFLIT).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: CONFLIT
+                message: "La fenêtre de contestation de 48 h est expirée pour ce document."
+                erreurs: {}
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /moderation/requetes/{id}:
+    patch:
+      tags: [Moderation]
+      operationId: traiterRequete
+      summary: Traiter une requête (décision admin)
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Corps : `decision` (VALIDE /
+        REJETE) et `commentaire` optionnel.
+
+        - VALIDE sur SUPPRESSION_* : **exécute la suppression** (document ou
+          compte) avec les effets standards (anonymisation, journal).
+        - VALIDE sur CONTESTATION_REJET : **remet le document en circuit**
+          (statut EN_ATTENTE, `date_expiration_rejet` annulée) et notifie
+          l'émetteur.
+        - REJETE : la requête est marquée REJETEE et l'émetteur est notifié.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequeteDecision'
+            example:
+              decision: VALIDE
+              commentaire: "Contestation recevable — problème de rendu confirmé."
+      responses:
+        '200':
+          description: Requete traitée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/RequeteModerateur'
+              example:
+                succes: true
+                donnees:
+                  id: 22
+                  type: CONTESTATION_REJET
+                  motif: "Le chapitre 2 était complet ; les pages manquantes sont un problème de rendu de ma visionneuse."
+                  statut: TRAITEE
+                  decision_admin: VALIDE
+                  date_creation: "2026-12-09T17:10:00Z"
+                  moderateur: null
+                  document: {id: 91, titre: "TD corrigés — Bases de données (chapitre 2)"}
+                  utilisateur_cible: null
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '409':
+          description: Requete déjà traitée (CONFLIT).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /moderation/perimetres:
+    get:
+      tags: [Moderation]
+      operationId: listePerimetres
+      summary: Liste des périmètres de modération
+      description: Réservé au rôle **ADMINISTRATEUR**. Liste des périmètres par modérateur (type et cible supervisés).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Liste paginée des périmètres.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PerimetreModerateur'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 4
+                    moderateur: {id: 3, nom: NDONGO, prenom: SIMON}
+                    type_perimetre: FILIERE
+                    cible: {id: 3, libelle: "Génie Informatique (cycle ingénieur)"}
+                    date_designation: "2026-10-01T08:00:00Z"
+                meta:
+                  pagination: {page: 1, pages: 1, total: 1, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+    post:
+      tags: [Moderation]
+      operationId: designerPerimetre
+      summary: Désigner un périmètre de modération
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Corps : `id_utilisateur`,
+        `type_perimetre` (FILIERE / DEPARTEMENT / TRONC_COMMUN), `id_cible`.
+        Le rôle **MODERATEUR est attribué automatiquement si nécessaire**.
+        Tracé au journal.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PerimetreCreation'
+            example:
+              id_utilisateur: 3
+              type_perimetre: FILIERE
+              id_cible: 3
+      responses:
+        '201':
+          description: Périmètre désigné.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/PerimetreModerateur'
+              example:
+                succes: true
+                donnees:
+                  id: 5
+                  moderateur: {id: 3, nom: NDONGO, prenom: SIMON}
+                  type_perimetre: FILIERE
+                  cible: {id: 3, libelle: "Génie Informatique (cycle ingénieur)"}
+                  date_designation: "2026-12-09T18:00:00Z"
+        '400':
+          $ref: '#/components/responses/Reponse400'
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          description: Utilisateur ou cible introuvable (INTROUVABLE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /moderation/perimetres/{id}:
+    delete:
+      tags: [Moderation]
+      operationId: retirerPerimetre
+      summary: Retirer un périmètre
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Retire un périmètre de modération.
+        Le retrait du **dernier périmètre** d'un modérateur ne retire pas
+        automatiquement le rôle MODERATEUR : l'admin le retire via
+        `PATCH /utilisateurs/{id}`. Tracé au journal.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Périmètre retiré.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "Périmètre retiré."
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '404':
+          $ref: '#/components/responses/Reponse404'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /journal:
+    get:
+      tags: [Journal]
+      operationId: journalActivite
+      summary: Journal d'activité
+      description: |
+        Réservé au rôle **ADMINISTRATEUR**. Journal paginé de tous les
+        événements métier (dépôts, décisions, téléchargements, suppressions,
+        avertissements, annonces, connexions…). Filtres : `action`,
+        `id_utilisateur`, période (`date_debut`, `date_fin`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: action
+          in: query
+          required: false
+          description: Code d'action (ex. DOCUMENT_DEPOT, VERSION_DECISION, FICHIER_TELECHARGEMENT, UTILISATEUR_SUSPENSION).
+          schema:
+            type: string
+            example: VERSION_DECISION
+        - name: id_utilisateur
+          in: query
+          required: false
+          description: Filtre par utilisateur acteur.
+          schema:
+            type: integer
+            example: 3
+        - name: date_debut
+          in: query
+          required: false
+          description: Début de période (ISO 8601 UTC).
+          schema:
+            type: string
+            format: date-time
+            example: "2026-12-01T00:00:00Z"
+        - name: date_fin
+          in: query
+          required: false
+          description: Fin de période (ISO 8601 UTC).
+          schema:
+            type: string
+            format: date-time
+            example: "2026-12-09T23:59:59Z"
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/TaillePageParam'
+      responses:
+        '200':
+          description: Page du journal.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/JournalActivite'
+                      meta:
+                        $ref: '#/components/schemas/Meta'
+              example:
+                succes: true
+                donnees:
+                  - id: 1523
+                    action: VERSION_DECISION
+                    cible_type: VERSION_DOCUMENT
+                    cible_id: 102
+                    utilisateur: {id: 3, nom: NDONGO, prenom: SIMON}
+                    date_action: "2026-12-09T16:40:00Z"
+                    details: "décision=REJETE ; document=91"
+                meta:
+                  pagination: {page: 1, pages: 4, total: 76, taille_page: 20}
+        '401':
+          $ref: '#/components/responses/Reponse401'
+        '403':
+          $ref: '#/components/responses/Reponse403'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /sante:
+    get:
+      tags: [Operations]
+      operationId: sante
+      summary: Sondes de santé
+      description: |
+        Public. Vérifie l'API, la base de données et le stockage ; utilisé par
+        les checks de déploiement (Vercel, Railway). Réponse dégradée : 500.
+      responses:
+        '200':
+          description: Tous les composants répondent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/Sante'
+              example:
+                succes: true
+                donnees:
+                  api: ok
+                  base_de_donnees: ok
+                  stockage: ok
+                  version_api: "1.0.0"
+                  horodatage: "2026-12-09T10:00:00Z"
+        '500':
+          description: Un composant est indisponible (ERREUR_SERVEUR).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: ERREUR_SERVEUR
+                message: "Composant indisponible : base_de_donnees."
+                erreurs: {}
+  /cron/purge-rejets:
+    post:
+      tags: [Operations]
+      operationId: cronPurgeRejets
+      summary: Cron — purge des rejets expirés
+      description: |
+        Protégé par l'en-tête **X-Cron-Secret** (variable `CRON_SECRET`) ;
+        appelé par Vercel Cron. Supprime définitivement les documents REJETE
+        dont `date_expiration_rejet` est dépassée **sans contestation ni
+        redépôt** (fichiers inclus) et trace les suppressions au journal.
+      security:
+        - cronSecret: []
+      responses:
+        '200':
+          description: Purge exécutée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/CronPurgeReponse'
+              example:
+                succes: true
+                donnees:
+                  documents_supprimes: 3
+        '401':
+          description: Secret cron absent ou invalide (AUTHENTIFICATION_REQUISE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /cron/relance-moderateurs:
+    post:
+      tags: [Operations]
+      operationId: cronRelanceModerateurs
+      summary: Cron — relance des modérateurs
+      description: |
+        Protégé par l'en-tête **X-Cron-Secret** ; appelé par Vercel Cron.
+        Envoie une notification RELANCE_MODERATEUR (in-app + email) aux
+        modérateurs des dépôts `EN_ATTENTE` de **plus de 48 h sans examen**.
+      security:
+        - cronSecret: []
+      responses:
+        '200':
+          description: Relances envoyées.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnveloppeSucces'
+                  - type: object
+                    properties:
+                      donnees:
+                        $ref: '#/components/schemas/MessageSucces'
+              example:
+                succes: true
+                donnees:
+                  message: "7 relances envoyées à 3 modérateurs."
+        '401':
+          description: Secret cron absent ou invalide (AUTHENTIFICATION_REQUISE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '500':
+          $ref: '#/components/responses/Reponse500'
+  /v2/ia/assistant:
+    get:
+      tags: [Operations]
+      operationId: v2AssistantIa
+      summary: Endpoint réservé v2 — assistant IA
+      description: |
+        Réservé au futur assistant IA (D14, hors MVP). Répond toujours
+        **501 NOT_IMPLEMENTED** avec un message explicite. Aucune
+        implémentation MVP.
+      responses:
+        '501':
+          description: Fonctionnalité non implémentée en v1.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: NOT_IMPLEMENTED
+                message: "L'assistant IA est prévu pour la version 2 de DocuWare et n'est pas disponible en MVP."
+                erreurs: {}
+  /v2/telegram/webhook:
+    post:
+      tags: [Operations]
+      operationId: v2TelegramWebhook
+      summary: Endpoint réservé v2 — webhook Telegram
+      description: |
+        Réservé au futur bot Telegram (D14, hors MVP). Répond toujours
+        **501 NOT_IMPLEMENTED** avec un message explicite. Aucune
+        implémentation MVP.
+      responses:
+        '501':
+          description: Fonctionnalité non implémentée en v1.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                succes: false
+                code: NOT_IMPLEMENTED
+                message: "Le bot Telegram est prévu pour la version 2 de DocuWare et n'est pas disponible en MVP."
+                erreurs: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "En-tête Authorization: Bearer <access_token> — access JWT de 15 minutes (SimpleJWT)."
+    cronSecret:
+      type: apiKey
+      in: header
+      name: X-Cron-Secret
+      description: Secret partagé des endpoints cron (variable CRON_SECRET).
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de la ressource.
+      schema:
+        type: integer
+        example: 1
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Numéro de page (défaut 1).
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+    TaillePageParam:
+      name: taille_page
+      in: query
+      required: false
+      description: Nombre d'éléments par page (défaut 20, maximum 100).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+        example: 20
+    TriParam:
+      name: tri
+      in: query
+      required: false
+      description: Critère de tri (ex. recent, ancien, pertinence, titre).
+      schema:
+        type: string
+        example: recent
+  responses:
+    Reponse400:
+      description: Requête invalide (VALIDATION_ERREUR).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: VALIDATION_ERREUR
+            message: "Certains champs sont invalides."
+            erreurs:
+              titre: ["Ce champ est obligatoire."]
+    Reponse401:
+      description: Jeton absent, invalide ou expiré (AUTHENTIFICATION_REQUISE).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: AUTHENTIFICATION_REQUISE
+            message: "Authentification requise ou jeton expiré."
+            erreurs: {}
+    Reponse403:
+      description: Permission refusée pour ce rôle (PERMISSION_REFUSEE).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: PERMISSION_REFUSEE
+            message: "Vous n'avez pas les droits requis pour cette action."
+            erreurs: {}
+    Reponse404:
+      description: Ressource introuvable (INTROUVABLE).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: INTROUVABLE
+            message: "Ressource introuvable."
+            erreurs: {}
+    Reponse413:
+      description: Fichier trop volumineux, plateau serveur 20 Mo (FICHIER_TROP_GRAND).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: FICHIER_TROP_GRAND
+            message: "Le fichier dépasse la taille maximale de 20 Mo."
+            erreurs: {}
+    Reponse415:
+      description: Extension ou MIME refusé(e) selon le type de document (EXTENSION_REFUSEE).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: EXTENSION_REFUSEE
+            message: "Cette extension n'est pas autorisée pour ce type de document."
+            erreurs: {}
+    Reponse429:
+      description: Trop de requêtes — throttling (QUOTA_ATTEINT).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: QUOTA_ATTEINT
+            message: "Trop de tentatives. Réessayez plus tard."
+            erreurs: {}
+    Reponse500:
+      description: Erreur inattendue du serveur (ERREUR_SERVEUR).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            succes: false
+            code: ERREUR_SERVEUR
+            message: "Une erreur interne est survenue. Réessayez plus tard."
+            erreurs: {}
+  schemas:
+    RoleEnum:
+      type: string
+      description: "Rôle unique déduit du compte (jamais choisi à l'inscription)."
+      enum: [ETUDIANT, ENSEIGNANT, MODERATEUR, ADMINISTRATEUR]
+    StatutCompteEnum:
+      type: string
+      description: "Statut du compte. EN_ATTENTE = créé, email non vérifié."
+      enum: [EN_ATTENTE, ACTIF, SUSPENDU]
+    StatutDocumentEnum:
+      type: string
+      description: Cycle de vie d'un document.
+      enum: [EN_ATTENTE, VALIDE, REJETE, ARCHIVE]
+    VisibiliteEnum:
+      type: string
+      description: "Visibilité d'un document (D7)."
+      enum: [PUBLIC, FILIERE, PROMOTION, DEPARTEMENT, RESTREINT]
+    OrigineEnum:
+      type: string
+      description: Origine d'un document.
+      enum: [IMPORT, CREATION, SCAN]
+    TypeCursusEnum:
+      type: string
+      description: Type de cursus de la filière.
+      enum: [TC1, TC2, INGENIEUR]
+    TypePerimetreEnum:
+      type: string
+      description: Type de périmètre supervisé par un modérateur.
+      enum: [FILIERE, DEPARTEMENT, TRONC_COMMUN]
+    TypeNotificationEnum:
+      type: string
+      description: Types de notifications métier.
+      enum: [DEPOT_VALIDE, DEPOT_REJETE, RELANCE_MODERATEUR, NOUVEAU_DOCUMENT, AVERTISSEMENT, ANNONCE, CONTESTATION, COMPTE_SUSPENDU]
+    TypeCibleAnnonceEnum:
+      type: string
+      description: Cible de diffusion d'une annonce.
+      enum: [CLASSE, PROMOTION, FILIERE, DEPARTEMENT]
+    TypeRequeteEnum:
+      type: string
+      description: Types de requêtes transmises à l'admin.
+      enum: [SUPPRESSION_DOCUMENT, SUPPRESSION_COMPTE, CONTESTATION_REJET]
+    StatutRequeteEnum:
+      type: string
+      description: Statut d'une requête de modérateur.
+      enum: [EN_ATTENTE, TRAITEE, REJETEE]
+    StatutModerationEnum:
+      type: string
+      description: Statut de modération d'un commentaire.
+      enum: [EN_ATTENTE, VALIDE, REJETE]
+    DecisionEnum:
+      type: string
+      description: Décision de validation ou de modération.
+      enum: [VALIDE, REJETE]
+    Erreur:
+      type: object
+      description: Enveloppe d'échec uniforme (toutes les routes).
+      required: [succes, code, message]
+      properties:
+        succes:
+          type: boolean
+          const: false
+          description: Toujours false en cas d'échec.
+        code:
+          type: string
+          description: Code d'erreur métier stable à tester par le front.
+          enum: [VALIDATION_ERREUR, AUTHENTIFICATION_REQUISE, PERMISSION_REFUSEE, INTROUVABLE, CONFLIT, FICHIER_TROP_GRAND, EXTENSION_REFUSEE, QUOTA_ATTEINT, COMPTE_SUSPENDU, ERREUR_SERVEUR, NOT_IMPLEMENTED]
+          example: VALIDATION_ERREUR
+        message:
+          type: string
+          description: Message lisible en français, destiné à l'affichage.
+        erreurs:
+          type: object
+          description: Détail par champ (objet vide si non applicable).
+          additionalProperties:
+            type: array
+            items:
+              type: string
+      example:
+        succes: false
+        code: VALIDATION_ERREUR
+        message: "Certains champs sont invalides."
+        erreurs:
+          email: ["Adresse email institutionnelle requise."]
+    EnveloppeSucces:
+      type: object
+      description: Base de l'enveloppe de succès (combinée avec `donnees` par chaque endpoint).
+      required: [succes]
+      properties:
+        succes:
+          type: boolean
+          const: true
+          description: Toujours true en cas de succès.
+        meta:
+          type: object
+          description: Métadonnées (pagination sur les listes).
+          properties:
+            pagination:
+              $ref: '#/components/schemas/MetaPagination'
+    Meta:
+      type: object
+      properties:
+        pagination:
+          $ref: '#/components/schemas/MetaPagination'
+    MetaPagination:
+      type: object
+      description: Bloc meta.pagination des listes paginées.
+      required: [page, pages, total, taille_page]
+      properties:
+        page:
+          type: integer
+          example: 1
+        pages:
+          type: integer
+          example: 5
+        total:
+          type: integer
+          example: 87
+        taille_page:
+          type: integer
+          example: 20
+    MessageSucces:
+      type: object
+      description: Réponse simple à contenu libre (messages de confirmation).
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: "Opération effectuée."
+    InscriptionRequete:
+      type: object
+      description: "Corps de l'inscription (D9). Le rôle n'est pas choisi : ETUDIANT par défaut."
+      required: [email, matricule, nom, prenom, mot_de_passe, confirmation]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Email institutionnel (domaines acceptés configurables).
+          example: mebael.mekontso@univ-douala.cm
+        matricule:
+          type: string
+          description: Matricule unique de l'étudiant.
+          example: "24G00333"
+        nom:
+          type: string
+          example: MEKONTSO
+        prenom:
+          type: string
+          example: MEBAEL
+        mot_de_passe:
+          type: string
+          format: password
+          description: Mot de passe fort (règles de complexité côté serveur).
+          example: MotDePasseFort1!
+        confirmation:
+          type: string
+          format: password
+          description: Confirmation identique au mot de passe.
+          example: MotDePasseFort1!
+    InscriptionReponse:
+      type: object
+      required: [message, utilisateur]
+      properties:
+        message:
+          type: string
+        utilisateur:
+          type: object
+          properties:
+            id:
+              type: integer
+            matricule:
+              type: string
+            email:
+              type: string
+            statut_compte:
+              $ref: '#/components/schemas/StatutCompteEnum'
+    VerificationEmailRequete:
+      type: object
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          description: Code à 6 chiffres reçu par email (15 min, 5 tentatives).
+          pattern: '^[0-9]{6}$'
+          example: "483920"
+    RenvoiCodeRequete:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    ConnexionRequete:
+      type: object
+      required: [identifiant, mot_de_passe]
+      properties:
+        identifiant:
+          type: string
+          description: Email **ou** matricule.
+          example: "24G00333"
+        mot_de_passe:
+          type: string
+          format: password
+          example: MotDePasseFort1!
+    CoupleJetons:
+      type: object
+      description: Couple de jetons JWT (access 15 min, refresh 7 j avec rotation).
+      required: [access, refresh]
+      properties:
+        access:
+          type: string
+          example: "eyJ..."
+        refresh:
+          type: string
+          example: "eyJ..."
+    ConnexionReponse:
+      type: object
+      required: [access, refresh, profil]
+      properties:
+        access:
+          type: string
+          example: "eyJ..."
+        refresh:
+          type: string
+          example: "eyJ..."
+        profil:
+          $ref: '#/components/schemas/ProfilResume'
+    ProfilResume:
+      type: object
+      required: [id, nom, prenom, role, statut_compte]
+      properties:
+        id:
+          type: integer
+          example: 12
+        nom:
+          type: string
+          example: MEKONTSO
+        prenom:
+          type: string
+          example: MEBAEL
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        statut_compte:
+          $ref: '#/components/schemas/StatutCompteEnum'
+        promotion:
+          $ref: '#/components/schemas/Promotion'
+    RafraichissementRequete:
+      type: object
+      required: [refresh]
+      properties:
+        refresh:
+          type: string
+          example: "eyJ..."
+    MotDePasseOubliRequete:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    ReinitialisationMotDePasseRequete:
+      type: object
+      required: [jeton, nouveau_mot_de_passe]
+      properties:
+        jeton:
+          type: string
+          description: Jeton signé du lien de réinitialisation (expiration 1 h).
+        nouveau_mot_de_passe:
+          type: string
+          format: password
+    ChangementMotDePasseRequete:
+      type: object
+      required: [ancien_mot_de_passe, nouveau_mot_de_passe]
+      properties:
+        ancien_mot_de_passe:
+          type: string
+          format: password
+        nouveau_mot_de_passe:
+          type: string
+          format: password
+    ProfilCourant:
+      type: object
+      description: Profil courant (GET /auth/moi).
+      required: [id, matricule, email, nom, prenom, role, statut_compte]
+      properties:
+        id:
+          type: integer
+        matricule:
+          type: string
+        email:
+          type: string
+          format: email
+        nom:
+          type: string
+        prenom:
+          type: string
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        statut_compte:
+          $ref: '#/components/schemas/StatutCompteEnum'
+        email_verifie:
+          type: boolean
+        date_creation:
+          type: string
+          format: date-time
+        promotion:
+          $ref: '#/components/schemas/Promotion'
+        filiere:
+          $ref: '#/components/schemas/Filiere'
+        departement:
+          $ref: '#/components/schemas/Departement'
+        perimetres:
+          type: array
+          description: Périmètres de modération (si role = MODERATEUR).
+          items:
+            $ref: '#/components/schemas/PerimetreModerateur'
+        compteurs:
+          type: object
+          properties:
+            notifications_non_lues:
+              type: integer
+              example: 4
+    UtilisateurResume:
+      type: object
+      description: Utilisateur en liste (rôle ADMINISTRATEUR).
+      required: [id, matricule, email, nom, prenom, role, statut_compte]
+      properties:
+        id:
+          type: integer
+        matricule:
+          type: string
+        email:
+          type: string
+          format: email
+        nom:
+          type: string
+        prenom:
+          type: string
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        statut_compte:
+          $ref: '#/components/schemas/StatutCompteEnum'
+        email_verifie:
+          type: boolean
+        date_creation:
+          type: string
+          format: date-time
+    UtilisateurDetail:
+      type: object
+      description: Détail utilisateur (admin) avec avertissements et documents publiés.
+      allOf:
+        - $ref: '#/components/schemas/UtilisateurResume'
+        - type: object
+          properties:
+            promotion:
+              $ref: '#/components/schemas/Promotion'
+            filiere:
+              $ref: '#/components/schemas/Filiere'
+            departement:
+              $ref: '#/components/schemas/Departement'
+            avertissements:
+              type: array
+              items:
+                $ref: '#/components/schemas/Avertissement'
+            documents_publies:
+              type: array
+              items:
+                $ref: '#/components/schemas/DocumentResume'
+    UtilisateurModification:
+      type: object
+      description: Corps PATCH /utilisateurs/{id} (admin). Le champ mot_de_passe_hash n'est jamais exposé ni modifiable ici.
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        statut_compte:
+          $ref: '#/components/schemas/StatutCompteEnum'
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+    Departement:
+      type: object
+      required: [id, code, nom]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: INFO
+        nom:
+          type: string
+          example: "Département Génie Informatique"
+        nombre_documents:
+          type: integer
+          example: 128
+    Filiere:
+      type: object
+      required: [id, code, nom, type_cursus, id_departement]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: GI-ING
+        nom:
+          type: string
+          example: "Génie Informatique (cycle ingénieur)"
+        type_cursus:
+          $ref: '#/components/schemas/TypeCursusEnum'
+        id_departement:
+          type: integer
+        departement:
+          $ref: '#/components/schemas/Departement'
+    Promotion:
+      type: object
+      required: [id, niveau, annee_academique, id_filiere]
+      properties:
+        id:
+          type: integer
+          example: 7
+        niveau:
+          type: integer
+          example: 3
+        annee_academique:
+          type: string
+          example: "2026-2027"
+        id_filiere:
+          type: integer
+        filiere:
+          $ref: '#/components/schemas/Filiere'
+    Module:
+      type: object
+      required: [id, code, nom, niveau, id_filiere]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: ALGO3
+        nom:
+          type: string
+          example: "Algorithmique avancée"
+        niveau:
+          type: integer
+          example: 3
+        id_filiere:
+          type: integer
+    TypeDocument:
+      type: object
+      description: Type de document de référence (8 types préchargés — point ouvert P4).
+      required: [id, code, libelle, visibilite_defaut]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: COURS
+        libelle:
+          type: string
+          example: "Cours"
+        visibilite_defaut:
+          $ref: '#/components/schemas/VisibiliteEnum'
+    Extension:
+      type: object
+      description: Extension autorisée (point ouvert P2).
+      required: [id, code, mime_type]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: pdf
+        mime_type:
+          type: string
+          example: application/pdf
+    RegleTypeExtension:
+      type: object
+      description: Association type de document ↔ extension autorisée.
+      required: [id_type_document, id_extension]
+      properties:
+        id_type_document:
+          type: integer
+        id_extension:
+          type: integer
+    Referentiels:
+      type: object
+      description: Référentiels d'indexation (GET /referentiels).
+      required: [types_documents, extensions, regles_type_extension, annees_academiques]
+      properties:
+        types_documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/TypeDocument'
+        extensions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Extension'
+        regles_type_extension:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegleTypeExtension'
+        annees_academiques:
+          type: array
+          items:
+            type: string
+          example: ["2024-2025", "2025-2026", "2026-2027"]
+    DocumentResume:
+      type: object
+      description: Document en liste (résultats de recherche).
+      required: [id, titre, statut, visibilite, origine, annee_academique, type, auteur]
+      properties:
+        id:
+          type: integer
+        titre:
+          type: string
+        statut:
+          $ref: '#/components/schemas/StatutDocumentEnum'
+        visibilite:
+          $ref: '#/components/schemas/VisibiliteEnum'
+        origine:
+          $ref: '#/components/schemas/OrigineEnum'
+        annee_academique:
+          type: string
+        type:
+          $ref: '#/components/schemas/TypeDocument'
+        auteur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        version_courante:
+          type: object
+          properties:
+            id:
+              type: integer
+            numero_version:
+              type: integer
+            taille_octets:
+              type: integer
+        date_creation:
+          type: string
+          format: date-time
+        date_mise_a_jour:
+          type: string
+          format: date-time
+        nombre_commentaires:
+          type: integer
+    Document:
+      type: object
+      description: Fiche complète d'un document (GET /documents/{id}).
+      allOf:
+        - $ref: '#/components/schemas/DocumentResume'
+        - type: object
+          properties:
+            description:
+              type: string
+            promotion:
+              $ref: '#/components/schemas/Promotion'
+            filiere:
+              $ref: '#/components/schemas/Filiere'
+            module:
+              $ref: '#/components/schemas/Module'
+            departement:
+              $ref: '#/components/schemas/Departement'
+            date_expiration_rejet:
+              type: [string, 'null']
+              format: date-time
+              description: "Fin de la fenêtre de 48 h après un rejet (null sinon)."
+            nombre_rejets_consecutifs:
+              type: integer
+              description: Compteur pour la règle des 3 rejets consécutifs (D6).
+              example: 1
+            historique_statuts:
+              type: array
+              items:
+                type: object
+                properties:
+                  statut:
+                    $ref: '#/components/schemas/StatutDocumentEnum'
+                  date:
+                    type: string
+                    format: date-time
+                  acteur:
+                    type: [object, 'null']
+                    properties:
+                      id:
+                        type: integer
+                      nom:
+                        type: string
+                      prenom:
+                        type: string
+                  motif:
+                    type: [string, 'null']
+    DocumentModification:
+      type: object
+      description: Métadonnées modifiables (PATCH /documents/{id} — auteur EN_ATTente ou admin).
+      properties:
+        titre:
+          type: string
+        description:
+          type: string
+        id_type:
+          type: integer
+        id_promotion:
+          type: integer
+        id_module:
+          type: integer
+        id_departement:
+          type: integer
+        visibilite:
+          $ref: '#/components/schemas/VisibiliteEnum'
+        annee_academique:
+          type: string
+    DepotDocumentMultipart:
+      type: object
+      description: "Corps multipart de POST /documents. Contrôles serveur : extension/MIME (REGLE_TYPE_EXTENSION), 20 Mo max, SHA-256 serveur, doublon par utilisateur."
+      required: [fichier, titre, id_type, visibilite, annee_academique]
+      properties:
+        fichier:
+          type: string
+          format: binary
+          description: Fichier à déposer (20 Mo max).
+        titre:
+          type: string
+          example: "Cours — Algorithmique avancée (chapitres 1 à 4)"
+        description:
+          type: string
+          example: "Chapitres 1 à 4 : complexité, tri, graphes, programmation dynamique."
+        id_type:
+          type: integer
+          description: Identifiant du type de document.
+          example: 1
+        id_promotion:
+          type: integer
+          example: 7
+        id_module:
+          type: integer
+          example: 15
+        id_departement:
+          type: integer
+          example: 1
+        visibilite:
+          $ref: '#/components/schemas/VisibiliteEnum'
+        annee_academique:
+          type: string
+          example: "2026-2027"
+        commentaire_version:
+          type: string
+          description: Commentaire de la version v1.
+          example: "Dépôt initial"
+    NouvelleVersionMultipart:
+      type: object
+      description: Corps multipart de POST /documents/{id}/versions (auteur uniquement).
+      required: [fichier]
+      properties:
+        fichier:
+          type: string
+          format: binary
+        commentaire_version:
+          type: string
+          example: "Ajout des pages manquantes du chapitre 2"
+    VersionResume:
+      type: object
+      description: Version en liste (historique d'un document).
+      required: [id, numero_version, taille_octets, hash_sha256, statut, date_depot, auteur]
+      properties:
+        id:
+          type: integer
+        numero_version:
+          type: integer
+          example: 1
+        taille_octets:
+          type: integer
+          example: 512000
+        hash_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: Empreinte calculée côté serveur (64 caractères).
+          example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        statut:
+          $ref: '#/components/schemas/StatutDocumentEnum'
+        date_depot:
+          type: string
+          format: date-time
+        auteur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        commentaire:
+          type: string
+    VersionDocument:
+      type: object
+      description: "Détail d'une version. Le chemin de stockage (chemin_fichier) n'est jamais exposé : le front passe par téléchargement/apercu."
+      required: [id, numero_version, taille_octets, hash_sha256, statut, date_depot, id_document, auteur]
+      properties:
+        id:
+          type: integer
+        numero_version:
+          type: integer
+        nom_fichier:
+          type: string
+          description: Nom original du fichier (le chemin de stockage reste interne).
+          example: "td-bd-ch2-complet.pdf"
+        taille_octets:
+          type: integer
+        hash_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        statut:
+          $ref: '#/components/schemas/StatutDocumentEnum'
+        commentaire:
+          type: string
+        date_depot:
+          type: string
+          format: date-time
+        id_document:
+          type: integer
+        auteur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+    Validation:
+      type: object
+      description: Décision de validation enregistrée (historique complet).
+      required: [id, decision, date_decision, id_version, moderateur]
+      properties:
+        id:
+          type: integer
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+        motif:
+          type: string
+          description: Motif (recommandé pour REJETE).
+        date_decision:
+          type: string
+          format: date-time
+        id_version:
+          type: integer
+        moderateur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+    DecisionRequete:
+      type: object
+      description: Corps des décisions (validation de version, modération de commentaire).
+      required: [decision]
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+        motif:
+          type: string
+          description: Motif (recommandé pour REJETE).
+          example: "Pages manquantes : chapitre 2 incomplet."
+    DecisionReponse:
+      type: object
+      description: Réponse de POST /versions/{id}/decision.
+      required: [validation, document]
+      properties:
+        validation:
+          $ref: '#/components/schemas/Validation'
+        document:
+          type: object
+          properties:
+            id:
+              type: integer
+            statut:
+              $ref: '#/components/schemas/StatutDocumentEnum'
+            date_expiration_rejet:
+              type: [string, 'null']
+              format: date-time
+            nombre_rejets_consecutifs:
+              type: integer
+    BannetteItem:
+      type: object
+      description: Entrée de la bannette de validation (version + document + auteur).
+      required: [id_version, document, version, auteur, date_depot]
+      properties:
+        id_version:
+          type: integer
+        document:
+          $ref: '#/components/schemas/DocumentResume'
+        version:
+          $ref: '#/components/schemas/VersionResume'
+        auteur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        date_depot:
+          type: string
+          format: date-time
+    ScanMultipart:
+      type: object
+      description: "Corps multipart de POST /scan : 1 à 5 images + métadonnées partielles. L'API assemble le PDF (point ouvert P3)."
+      required: [images]
+      properties:
+        images:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+            format: binary
+          description: 1 à 5 photos (jpg/png), même champ répété.
+        titre:
+          type: string
+          description: Titre provisoire (la suggestion OCR peut compléter).
+          example: "Cours scanné — Réseaux (chapitre 1)"
+        id_type:
+          type: integer
+          example: 1
+        id_promotion:
+          type: integer
+          example: 7
+        id_module:
+          type: integer
+        visibilite:
+          $ref: '#/components/schemas/VisibiliteEnum'
+        annee_academique:
+          type: string
+          example: "2026-2027"
+    ScanCreationReponse:
+      type: object
+      description: Réponse de POST /scan (document + job OCR à suivre).
+      required: [document, scan_job]
+      properties:
+        document:
+          $ref: '#/components/schemas/DocumentResume'
+        scan_job:
+          type: object
+          properties:
+            id:
+              type: integer
+            statut:
+              $ref: '#/components/schemas/StatutJobEnum'
+    StatutJobEnum:
+      type: string
+      description: Statut d'un job OCR.
+      enum: [EN_COURS, TERMINE, ECHEC]
+    ScanJob:
+      type: object
+      description: Suivi du job OCR (GET /scan/{id} — auteur uniquement).
+      required: [id, statut, id_document]
+      properties:
+        id:
+          type: integer
+        statut:
+          $ref: '#/components/schemas/StatutJobEnum'
+        date_creation:
+          type: string
+          format: date-time
+        date_fin:
+          type: [string, 'null']
+          format: date-time
+        texte_extrait:
+          type: [string, 'null']
+          description: Texte extrait par PaddleOCR si TERMINE.
+        suggestions:
+          type: [object, 'null']
+          description: Suggestions d'indexation si TERMINE.
+          properties:
+            titre_suggere:
+              type: string
+            type_suggere:
+              $ref: '#/components/schemas/TypeDocument'
+        id_document:
+          type: integer
+    Notification:
+      type: object
+      description: Notification in-app du destinataire.
+      required: [id, type, contenu, date_envoi, lu, id_destinataire]
+      properties:
+        id:
+          type: integer
+        type:
+          $ref: '#/components/schemas/TypeNotificationEnum'
+        contenu:
+          type: string
+        date_envoi:
+          type: string
+          format: date-time
+        lu:
+          type: boolean
+        lien:
+          type: [string, 'null']
+          description: Lien applicatif (ex. vers le document, inclus pour NOUVEAU_DOCUMENT).
+        id_destinataire:
+          type: integer
+    Annonce:
+      type: object
+      required: [id, titre, contenu, date_publication, auteur, type_cible, id_cible]
+      properties:
+        id:
+          type: integer
+        titre:
+          type: string
+        contenu:
+          type: string
+        date_publication:
+          type: string
+          format: date-time
+        auteur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        type_cible:
+          $ref: '#/components/schemas/TypeCibleAnnonceEnum'
+        id_cible:
+          type: integer
+    AnnonceCreation:
+      type: object
+      required: [titre, contenu, type_cible, id_cible]
+      properties:
+        titre:
+          type: string
+          example: "Examen d'algorithmique — salle et horaires"
+        contenu:
+          type: string
+          example: "L'examen aura lieu le 15/12/2026 de 08h à 10h en salle A2."
+        type_cible:
+          $ref: '#/components/schemas/TypeCibleAnnonceEnum'
+        id_cible:
+          type: integer
+          example: 7
+    Commentaire:
+      type: object
+      required: [id, contenu, date_depot, statut_moderation, id_document, auteur]
+      properties:
+        id:
+          type: integer
+        contenu:
+          type: string
+        date_depot:
+          type: string
+          format: date-time
+        statut_moderation:
+          $ref: '#/components/schemas/StatutModerationEnum'
+        id_document:
+          type: integer
+        auteur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+    CommentaireCreation:
+      type: object
+      required: [contenu]
+      properties:
+        contenu:
+          type: string
+          maxLength: 2000
+          example: "Merci, le corrigé de l'exercice 4 est très clair."
+    CommentaireModeration:
+      type: object
+      description: Commentaire dans la file de modération (avec document associé).
+      allOf:
+        - $ref: '#/components/schemas/Commentaire'
+        - type: object
+          properties:
+            document:
+              type: object
+              properties:
+                id:
+                  type: integer
+                titre:
+                  type: string
+    Avertissement:
+      type: object
+      required: [id, motif, date_avertissement, utilisateur, emetteur]
+      properties:
+        id:
+          type: integer
+        motif:
+          type: string
+        date_avertissement:
+          type: string
+          format: date-time
+        utilisateur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        emetteur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+    AvertissementCreation:
+      type: object
+      required: [id_utilisateur, motif]
+      properties:
+        id_utilisateur:
+          type: integer
+          example: 12
+        motif:
+          type: string
+          example: "Répétition de commentaires hors sujet malgré un premier rappel."
+    AvertissementReponse:
+      type: object
+      description: Réponse de POST /moderation/avertissements (avec compteur et état de suspension).
+      required: [avertissement, compteur_avertissements, compte_suspendu]
+      properties:
+        avertissement:
+          $ref: '#/components/schemas/Avertissement'
+        compteur_avertissements:
+          type: integer
+          description: Nombre total d'avertissements de l'utilisateur.
+        compte_suspendu:
+          type: boolean
+          description: True si le 3e avertissement a déclenché la suspension automatique.
+    RequeteModerateur:
+      type: object
+      required: [id, type, motif, statut, date_creation]
+      properties:
+        id:
+          type: integer
+        type:
+          $ref: '#/components/schemas/TypeRequeteEnum'
+        motif:
+          type: string
+        statut:
+          $ref: '#/components/schemas/StatutRequeteEnum'
+        decision_admin:
+          type: [string, 'null']
+          description: Décision finale de l'admin (VALIDE / REJETE).
+        date_creation:
+          type: string
+          format: date-time
+        moderateur:
+          type: [object, 'null']
+          description: Émetteur modérateur (null pour une contestation d'auteur).
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        document:
+          type: [object, 'null']
+          properties:
+            id:
+              type: integer
+            titre:
+              type: string
+        utilisateur_cible:
+          type: [object, 'null']
+          description: Utilisateur visé (SUPPRESSION_COMPTE).
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+    RequeteCreation:
+      type: object
+      description: Corps de POST /moderation/requetes (modérateur ou auteur pour CONTESTATION_REJET).
+      required: [type, motif]
+      properties:
+        type:
+          $ref: '#/components/schemas/TypeRequeteEnum'
+        motif:
+          type: string
+        id_document:
+          type: integer
+          description: Requis pour SUPPRESSION_DOCUMENT et CONTESTATION_REJET.
+        id_utilisateur_cible:
+          type: integer
+          description: Requis pour SUPPRESSION_COMPTE.
+    RequeteDecision:
+      type: object
+      description: Corps de PATCH /moderation/requetes/{id} (admin).
+      required: [decision]
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+        commentaire:
+          type: string
+    PerimetreModerateur:
+      type: object
+      required: [id, moderateur, type_perimetre, cible, date_designation]
+      properties:
+        id:
+          type: integer
+        moderateur:
+          type: object
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        type_perimetre:
+          $ref: '#/components/schemas/TypePerimetreEnum'
+        cible:
+          type: object
+          description: Cible supervisée (filière, département ou tronc commun).
+          properties:
+            id:
+              type: integer
+            libelle:
+              type: string
+        date_designation:
+          type: string
+          format: date-time
+    PerimetreCreation:
+      type: object
+      required: [id_utilisateur, type_perimetre, id_cible]
+      properties:
+        id_utilisateur:
+          type: integer
+          description: Utilisateur désigné modérateur (rôle attribué si nécessaire).
+        type_perimetre:
+          $ref: '#/components/schemas/TypePerimetreEnum'
+        id_cible:
+          type: integer
+    JournalActivite:
+      type: object
+      description: Entrée du journal d'activité (rôle ADMINISTRATEUR).
+      required: [id, action, cible_type, cible_id, utilisateur, date_action]
+      properties:
+        id:
+          type: integer
+        action:
+          type: string
+          example: VERSION_DECISION
+        cible_type:
+          type: string
+          example: VERSION_DOCUMENT
+        cible_id:
+          type: integer
+        utilisateur:
+          type: object
+          description: Acteur de l'action.
+          properties:
+            id:
+              type: integer
+            nom:
+              type: string
+            prenom:
+              type: string
+        date_action:
+          type: string
+          format: date-time
+        details:
+          type: string
+          description: Détails complémentaires en français.
+    Sante:
+      type: object
+      description: Sondes de santé (GET /sante).
+      required: [api, base_de_donnees, stockage, version_api, horodatage]
+      properties:
+        api:
+          type: string
+          example: ok
+        base_de_donnees:
+          type: string
+          example: ok
+        stockage:
+          type: string
+          example: ok
+        version_api:
+          type: string
+          example: "1.0.0"
+        horodatage:
+          type: string
+          format: date-time
+    CronPurgeReponse:
+      type: object
+      required: [documents_supprimes]
+      properties:
+        documents_supprimes:
+          type: integer
+          description: Nombre de documents REJETE expirés supprimés (fichiers inclus).
+          example: 3
+    UtilisateurModeleInterne:
+      type: object
+      description: |
+        Modèle interne UTILISATEUR (implémentation Django) — **jamais
+        sérialisé dans les réponses API**. Documenté pour l'IA-Back.
+        Champs : id, matricule (unique), email (unique, institutionnel), nom,
+        prenom, mot_de_passe_hash, role (enum), statut_compte (enum),
+        date_creation, email_verifie, id_promotion (FK), id_departement (FK).
+    CodeVerificationModeleInterne:
+      type: object
+      description: |
+        Modèle interne CODE_VERIFICATION (ajout acté I3) — jamais exposé par
+        l'API. Champs : id, email, code (6 chiffres), expiration (15 min),
+        tentatives (max 5), consomme, date_creation.
+    RegleTypeExtensionModeleInterne:
+      type: object
+      description: |
+        Modèle interne REGLE_TYPE_EXTENSION : table d'association
+        type de document ↔ extension (id, id_type_document, id_extension).
+        Alimente les contrôles d'upload et le référentiel.

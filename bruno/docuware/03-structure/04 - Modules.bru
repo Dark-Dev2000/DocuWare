@@ -1,0 +1,18 @@
+meta {
+  name: Modules
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/modules?filiere_id=3
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Modules d'une filière.
+}

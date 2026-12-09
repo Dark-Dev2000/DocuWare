@@ -1,0 +1,29 @@
+meta {
+  name: Scan de documents
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/scan
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:multipartForm {
+  images: @file(fichiers/photo-1.jpg)
+  images: @file(fichiers/photo-2.jpg)
+  titre: Cours scanné — Réseaux (chapitre 1)
+  id_type: 1
+  id_promotion: 7
+  visibilite: PROMOTION
+  annee_academique: 2026-2027
+}
+
+docs {
+  1 à 5 images (même champ répété). Le back assemble le PDF, crée le document et lance le job OCR. Retourne document + id du job.
+}

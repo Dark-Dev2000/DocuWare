@@ -1,0 +1,18 @@
+meta {
+  name: Fiche d'un document
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/documents/91
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Fiche complète : métadonnées, version courante, historique des statuts.
+}

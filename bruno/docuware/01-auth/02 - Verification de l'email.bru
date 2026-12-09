@@ -1,0 +1,22 @@
+meta {
+  name: Verification de l'email
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/auth/verification-email
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "mebael.mekontso@univ-douala.cm",
+    "code": "483920"
+  }
+}
+
+docs {
+  Vérifie le code à 6 chiffres et active le compte.
+}

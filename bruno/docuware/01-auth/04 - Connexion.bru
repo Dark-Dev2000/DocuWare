@@ -1,0 +1,29 @@
+meta {
+  name: Connexion
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/auth/connexion
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "identifiant": "24G00333",
+    "mot_de_passe": "MotDePasseFort1!"
+  }
+}
+
+script:post-response {
+  // Capture automatique des jetons dans l'environnement actif.
+  const donnees = res.body.donnees || {};
+  if (donnees.access) { bru.setEnvVar('access', donnees.access); }
+  if (donnees.refresh) { bru.setEnvVar('refresh', donnees.refresh); }
+}
+
+docs {
+  Connexion par email OU matricule. Capture automatique de access/refresh en variables d'environnement. 403 COMPTE_SUSPENDU si compte suspendu. Throttling 5/min.
+}
