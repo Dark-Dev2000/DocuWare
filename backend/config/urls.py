@@ -35,6 +35,8 @@ urlpatterns = [
                 path("auth", include("apps.users.urls_auth")),
                 path("utilisateurs", include("apps.users.urls_utilisateurs")),
                 path("", include("apps.academic.urls")),
+                path("documents", include("apps.documents.urls_documents")),
+                path("", include("apps.documents.urls_versions")),
                 path("journal", include("apps.core.urls_journal")),
                 path("sante", include("apps.core.urls_sante")),
                 path("cron", include("apps.core.urls_cron")),
