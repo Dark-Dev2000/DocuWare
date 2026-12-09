@@ -161,8 +161,11 @@ feature/backend-*   feature/frontend-*   docs/*
 
 ## Statut du projet
 
-Phase actuelle : **contrat API v1.1.0** (corrections de revue appliquées)
-en attente de validation via PR vers `develop` ; v1.0.0 déjà fusionnée.
+Phase actuelle : **contrat API v1.2.0** — points d'architecture tous soldés
+(défauts A validés par le maître d'ouvrage) et **contrat gelé** : les
+missions IA-Back (Django) et IA-Front (React) peuvent démarrer sur cette
+base. v1.0.0 et v1.1.0 déjà fusionnées ; branches `main` et `develop`
+protégées (PR obligatoire, ≥ 1 validation, force push interdit).
 Les branches `feature/backend-*` et `feature/frontend-*` sont prêtes et
 réservées aux équipes de développement (IA-Back Django, IA-Front React).
 Aucun code applicatif n'est encore présent, conformément au périmètre de la

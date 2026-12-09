@@ -27,7 +27,7 @@ flowchart LR
 |---|---|---|---|
 | Front | React 19 + Vite + Tailwind CSS + React Router + Axios + TanStack Query + React Hook Form/Zod + Lucide | Vercel | UI explorateur, dépôt et scan (capture photos), bannette modérateur, back-office admin ; adaptateur snake_case → camelCase ; aucune connexion directe à la base |
 | API | Django 5 + DRF + SimpleJWT + drf-spectacular | Vercel serverless (plan B Railway) | Contrat API v1, contrôle d'accès par rôle et visibilité, workflow de validation, notifications, journal, génération d'URL signées |
-| Base | PostgreSQL (Neon) | Neon | 21 tables du modèle relationnel (voir CONTRAT_API.md §4) ; SQLite toléré uniquement en CI rapide |
+| Base | PostgreSQL (Neon) | Neon | 22 tables du modèle relationnel (voir CONTRAT_API.md §4) ; SQLite toléré uniquement en CI rapide |
 | Stockage fichiers | S3-compatible (Cloudflare R2 / Supabase Storage / MinIO) ; disque privé en dev | Externe | Un fichier = une VERSION_DOCUMENT ; jamais de binaire en base ; URL signées 5 min uniquement |
 | OCR | FastAPI + PaddleOCR | Service séparé | Extraction de texte des PDF de scan ; appelé asynchronement par l'API ; suivi via SCAN_JOB |
 | Emails | SMTP Brevo ou Resend | Externe | Codes de vérification, notifications (validations, rejets, annonces, avertissements), réinitialisation de mot de passe |

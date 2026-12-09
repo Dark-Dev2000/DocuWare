@@ -28,7 +28,7 @@ DocuWare.
 | D16 | Contrat API | openapi.yaml (OpenAPI 3.1) + CONTRAT_API.md + collection Bruno dans le dépôt ; source de vérité unique. |
 | D17 | Tests | Bruno (manuel), pytest-django (auto back), Vitest + RTL (front). |
 | D18 | Langue / fuseau | Français partout ; Africa/Douala (UTC+1) ; dates ISO 8601 UTC dans l'API. |
-| D19 | Matricule → rôle | **Acté v1.1.0 (exigence du maître d'ouvrage)** : le rôle est déduit du format du matricule à l'inscription (étudiant vs enseignant — formats très différents à l'ENSPD) ; MODERATEUR/ADMINISTRATEUR restent attribués par l'admin ; formats configurables (`MATRICULE_REGLES`), exacts à confirmer (P6). Complète D9 (le défaut ETUDIANT est remplacé par la déduction). |
+| D19 | Matricule → rôle | **Acté v1.1.0 (exigence du maître d'ouvrage)** : le rôle est déduit du format du matricule à l'inscription (étudiant vs enseignant — formats très différents à l'ENSPD) ; MODERATEUR/ADMINISTRATEUR restent attribués par l'admin ; formats configurables (`MATRICULE_REGLES`, défauts tranchés — P6). Complète D9 (le défaut ETUDIANT est remplacé par la déduction). |
 
 ## 2. Corrections itératives (I1-I15)
 
@@ -67,7 +67,7 @@ les défauts actés sont appliqués dans le contrat v1.1.0.
 | R3 | **A3** — pas de liste « mes dépôts ». | Paramètre `auteur=moi` sur GET /documents ; filtre `statut` autorisé avec ce paramètre pour tout utilisateur authentifié (ses documents uniquement). |
 | R4 | **A4** — nouvelle version sur document VALIDE (non défini). | Règles écrites : document reste VALIDE, `id_version_courante` bascule à la validation, rejet porté par la version (48 h sur VERSION_DOCUMENT), compteur remis à 0 à chaque validation. |
 | R5 | **A5** — indexation impossible après OCR (scan VALIDE). | Défaut acté : auteur peut PATCH les métadonnées d'un document SCAN en EN_ATTENTE ou VALIDE (visibilité restrictive, journalisé) ; suggestions ajoutées à SCAN_JOB. |
-| R6 | **A6** — annonces : PUBLIC absent, CLASSE inexistante, périmètre enseignant non défini. | `type_cible = PUBLIC/PROMOTION/FILIERE/DEPARTEMENT`, `id_cible` null si PUBLIC, CLASSE retirée ; enseignant limité aux promotions/filières où il enseigne (**P5**). |
+| R6 | **A6** — annonces : PUBLIC absent, CLASSE inexistante, périmètre enseignant non défini. | `type_cible = PUBLIC/PROMOTION/FILIERE/DEPARTEMENT`, `id_cible` null si PUBLIC, CLASSE retirée ; enseignant limité aux promotions/filières où il enseigne (**P5 tranché** : dérivation automatique — ENSEIGNANT_MODULE, contrat §4.18). |
 | R7 | **A7** — périmètres de modération imprécis. | TRONC_COMMUN = filière type_cursus TC1/TC2 ; règle de rattachement document → périmètre écrite. |
 | R8 | **B1** — cron : Vercel envoie `Authorization: Bearer <CRON_SECRET>`. | Option A actée : GET + bearer, comparaison temps constante ; idempotence de la relance ; fréquence Vercel à vérifier ; délais contrôlés à la requête. |
 | R9 | **B2** — upload 20 Mo impossible par défaut (limite Vercel 4,5 Mo). | Option A actée : mode bêta activé, plateau fixé à **18 Mo** avec marge. |
@@ -82,19 +82,20 @@ les défauts actés sont appliqués dans le contrat v1.1.0.
 | R18 | **D7** — décompte entités, CREATION, exemples S3/R2, pagination/tri, §2 à compléter, id_auteur nullable. | 21 entités ; CREATION réservé v2 ; « stockage compatible S3 » + timestamp plausible ; table pagination/tri (§2.5) ; mot de passe + matricule + CORS (§2.11) ; `id_auteur` nullable. |
 | R19 | **Exigences maître d'ouvrage** — rôle par matricule, scan multipage, front responsive/Android + page d'accueil animée. | D19 ci-dessus ; R17 (scan multipage) ; exigences front consignées dans `frontend/README.md` (hors périmètre API). |
 
-## 3. Points ouverts (à trancher par le maître d'ouvrage)
+## 3. Points d'architecture — tous soldés (défauts A validés par le maître d'ouvrage, 2026-12-09)
 
-Aucun de ces points ne bloque le contrat v1.1.0 : chacun est modélisé comme
-configuration avec un défaut proposé. Chaque question est posée avec deux
-options et un défaut proposé, conformément au protocole d'architecture.
+**Tous les points sont soldés** : le maître d'ouvrage a validé les défauts
+proposés (option A). Chaque point reste modélisé comme **configuration**
+modifiable sans changement de forme du contrat, conformément au protocole
+d'architecture.
 
-| N° | Question | Option A | Option B | Défaut proposé |
+| N° | Question | Option A | Option B | Décision (MOA, 2026-12-09) |
 |---|---|---|---|---|
-| P1 | Domaines email institutionnels exacts à accepter à l'inscription ? | `@univ-douala.cm` + domaines ENSPD associés | liste stricte fournie par l'école | Option A, via variable `ALLOWED_EMAIL_DOMAINS` |
-| P2 | Liste définitive des extensions autorisées ? | pdf, docx, doc, pptx, xlsx, txt, png, jpg, jpeg | liste étendue (ajout zip, odt, odp…) | Option A, via table EXTENSION + référentiel `/referentiels` |
-| P4 | Liste définitive des 8 types de documents de référence à précharger ? | Voir la proposition dans CONTRAT_API.md §4.4 (cours, fiche TD, ancien sujet, corrigé, rapport de stage, mémoire, document administratif, autre) | liste imposée par l'école | Option A, modifiable par l'admin sans changement de contrat |
-| P5 | Périmètre d'annonces d'un ENSEIGNANT (R6/A6) ? | Dérivation automatique : promotions/filières des modules où il enseigne (table d'association ENSEIGNANT→MODULE) | cibles autorisées désignées par l'admin (liste stockée) | **Option A** — dérivation automatique ; à confirmer |
-| P6 | Formats exacts des matricules ENSPD (D19) ? | Étudiant `^\d{2}[A-Z]\d{5}$` (ex. `24G00333`) ; enseignant numérique MINFOPRA/MINESUP `^\d{6,9}$` | formats officiels fournis par l'école | **Option A** — defaults configurables (`MATRICULE_REGLES`), confirmation demandée à l'école |
+| P1 | Domaines email institutionnels exacts à accepter à l'inscription ? | `@univ-douala.cm` + domaines ENSPD associés | liste stricte fournie par l'école | **A — tranché** : variable `ALLOWED_EMAIL_DOMAINS` |
+| P2 | Liste définitive des extensions autorisées ? | pdf, docx, doc, pptx, xlsx, txt, png, jpg, jpeg | liste étendue (ajout zip, odt, odp…) | **A — tranché** : table EXTENSION + référentiel `/referentiels` (modifiable) |
+| P4 | Liste définitive des 8 types de documents de référence à précharger ? | Voir la proposition dans CONTRAT_API.md §4.4 (cours, fiche TD, ancien sujet, corrigé, rapport de stage, mémoire, document administratif, autre) | liste imposée par l'école | **A — tranché** : les 8 types préchargés, modifiables par l'admin |
+| P5 | Périmètre d'annonces d'un ENSEIGNANT (R6/A6) ? | Dérivation automatique : promotions/filières des modules où il enseigne (table d'association ENSEIGNANT→MODULE) | cibles autorisées désignées par l'admin (liste stockée) | **A — tranché** : dérivation automatique — table interne ENSEIGNANT_MODULE (contrat §4.18), gestion Django admin en MVP |
+| P6 | Formats exacts des matricules ENSPD (D19) ? | Étudiant `^\d{2}[A-Z]\d{5}$` (ex. `24G00333`) ; enseignant numérique MINFOPRA/MINESUP `^\d{6,9}$` | formats officiels fournis par l'école | **A — tranché** : defaults configurables (`MATRICULE_REGLES`) ; l'école peut affiner les formats sans changement de forme du contrat |
 
 **P3 — tranché (v1.1.0)** : le scan s'effectue sur **plusieurs pages**
 (acté par le maître d'ouvrage) ; `POST /scan` reçoit 1 à 20 photos (une par
