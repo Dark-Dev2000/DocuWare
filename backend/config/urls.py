@@ -41,6 +41,8 @@ urlpatterns = [
                 path("", include("apps.moderation.urls_commentaires")),
                 path("moderation", include("apps.moderation.urls_moderation")),
                 path("", include("apps.moderation.urls_versions")),
+                path("notifications", include("apps.notifications.urls")),
+                path("annonces", include("apps.announcements.urls")),
                 path("journal", include("apps.core.urls_journal")),
                 path("sante", include("apps.core.urls_sante")),
                 path("cron", include("apps.core.urls_cron")),
