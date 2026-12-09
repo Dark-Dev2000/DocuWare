@@ -190,3 +190,5 @@ l'IA-Back (décision D16).
   proposition dans CONTRAT_API.md §4.4).
 
 [1.0.0]: https://github.com/Dark-Dev2000/DocuWare/releases/tag/contrat-v1.0.0
+
+[1.1.0]: https://github.com/Dark-Dev2000/DocuWare/releases/tag/contrat-v1.1.0
