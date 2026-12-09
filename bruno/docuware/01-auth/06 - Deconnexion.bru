@@ -1,0 +1,25 @@
+meta {
+  name: Deconnexion
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/auth/deconnexion
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "refresh": "{{refresh}}"
+  }
+}
+
+docs {
+  Blackliste le refresh (SimpleJWT). Le front efface ensuite les jetons locaux.
+}

@@ -1,0 +1,28 @@
+meta {
+  name: Rafraichissement
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/auth/rafraichissement
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "refresh": "{{refresh}}"
+  }
+}
+
+script:post-response {
+  // Capture automatique des jetons dans l'environnement actif.
+  const donnees = res.body.donnees || {};
+  if (donnees.access) { bru.setEnvVar('access', donnees.access); }
+  if (donnees.refresh) { bru.setEnvVar('refresh', donnees.refresh); }
+}
+
+docs {
+  Rotation du refresh : un NOUVEAU couple access/refresh est retourné et recapturé.
+}

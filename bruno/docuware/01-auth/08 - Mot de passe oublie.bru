@@ -1,0 +1,21 @@
+meta {
+  name: Mot de passe oublie
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/auth/mot-de-passe/oubli
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "mebael.mekontso@univ-douala.cm"
+  }
+}
+
+docs {
+  Lien de réinitialisation signé (1 h). Réponse toujours neutre (pas d'énumération d'emails).
+}

@@ -1,0 +1,22 @@
+meta {
+  name: Reinitialisation du mot de passe
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url}}/auth/mot-de-passe/reinitialisation
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "jeton": "JETON_DU_LIEN",
+    "nouveau_mot_de_passe": "NouveauMotDePasse2!"
+  }
+}
+
+docs {
+  Réinitialise le mot de passe et invalide toutes les sessions.
+}

@@ -1,0 +1,18 @@
+meta {
+  name: Retirer un perimetre
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{base_url}}/moderation/perimetres/5
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Admin. Le retrait du dernier périmètre ne retire pas le rôle automatiquement.
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Nouvelle version
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/documents/91/versions
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:multipartForm {
+  fichier: @file(fichiers/exemple-cours-v2.pdf)
+  commentaire_version: Ajout des pages manquantes
+}
+
+docs {
+  Auteur. Annule la fenêtre de rejet de 48 h et repasse EN_ATTENTE. 409 si 3 rejets consécutifs.
+}

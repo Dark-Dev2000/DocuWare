@@ -1,0 +1,18 @@
+meta {
+  name: Perimetres
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/moderation/perimetres
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+docs {
+  Admin. Périmètres par modérateur.
+}

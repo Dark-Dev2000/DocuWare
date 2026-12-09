@@ -1,0 +1,26 @@
+meta {
+  name: Creer un avertissement
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/moderation/avertissements
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "id_utilisateur": "12",
+    "motif": "Répétition de commentaires hors sujet malgré un premier rappel."
+  }
+}
+
+docs {
+  Au 3e avertissement : suspension automatique + notification COMPTE_SUSPENDU.
+}

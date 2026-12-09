@@ -1,0 +1,26 @@
+meta {
+  name: Changement du mot de passe
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{base_url}}/auth/mot-de-passe
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "ancien_mot_de_passe": "MotDePasseFort1!",
+    "nouveau_mot_de_passe": "MotDePasseFort2!"
+  }
+}
+
+docs {
+  Changement connecté (ancien mot de passe vérifié).
+}

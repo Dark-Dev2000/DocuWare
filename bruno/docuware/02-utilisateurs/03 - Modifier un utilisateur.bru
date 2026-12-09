@@ -1,0 +1,26 @@
+meta {
+  name: Modifier un utilisateur
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{base_url}}/utilisateurs/12
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{access}}
+}
+
+body:json {
+  {
+    "role": "MODERATEUR",
+    "statut_compte": "ACTIF"
+  }
+}
+
+docs {
+  Admin. Attribution de rôle, suspension/réactivation.
+}
