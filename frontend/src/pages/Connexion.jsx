@@ -72,7 +72,7 @@ export default function Connexion() {
     }
   };
 
-  const enModeMocks = import.meta.env.VITE_USE_MOCKS === 'true';
+  const enModeMocks = import.meta.env.VITE_USE_MOCKS !== 'false';
   const remplirDemo = (identifiant) => {
     formulaire.setValue('identifiant', identifiant);
     formulaire.setValue('motDePasse', 'DocuWare2026!');

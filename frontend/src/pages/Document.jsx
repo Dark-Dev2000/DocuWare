@@ -11,7 +11,7 @@ import {
 import Carte from '../components/common/Carte';
 import BadgeStatut from '../components/common/BadgeStatut';
 import Bouton from '../components/common/Bouton';
-import Spinner, { SqueletteLignes } from '../components/common/Chargement';
+import { Spinner, SqueletteLignes } from '../components/common/Chargement';
 import EtatErreur from '../components/common/EtatErreur';
 import Modale from '../components/common/Modale';
 import Visionneuse from '../components/common/Visionneuse';

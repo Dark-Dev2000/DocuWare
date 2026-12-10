@@ -4,8 +4,10 @@ import './styles/index.css';
 import Application from './App';
 
 //Mocks MSW (données de démonstration conformes au contrat) :
-//activés uniquement par VITE_USE_MOCKS=true, sans toucher aux composants.
-const utiliserMocks = import.meta.env.VITE_USE_MOCKS === 'true';
+//ACTIFS PAR DÉFAUT pour que l'application fonctionne immédiatement
+//sans backend. Pour brancher la vraie API, mettre VITE_USE_MOCKS=false
+//dans .env — aucun composant n'est modifié.
+const utiliserMocks = import.meta.env.VITE_USE_MOCKS !== 'false';
 
 async function preparer() {
   if (utiliserMocks) {
