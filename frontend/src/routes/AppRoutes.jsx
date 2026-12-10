@@ -1,12 +1,17 @@
-// Arborescence des routes — socle (paquet core) : accueil publique animée,
-// notifications in-app, paramètres (thème + langue) et écrans système.
-// Les paquets suivants (auth, explorateur, depot-scan, moderation, admin)
-// complètent cette arborescence dans leurs propres branches.
+// Arborescence des routes — paquet auth : parcours compte complet
+// (inscription → vérification → connexion → mots de passe → suspension)
+// au-dessus du socle core.
 import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
-import { GarderAuth, EcranDemarrage } from './gardes';
+import { GarderAuth, PubliqueSeulement, EcranDemarrage } from './gardes';
 
 const AccueilPublique = lazy(() => import('../pages/AccueilPublique'));
+const Connexion = lazy(() => import('../pages/Connexion'));
+const Inscription = lazy(() => import('../pages/Inscription'));
+const Verification = lazy(() => import('../pages/Verification'));
+const MotDePasseOublie = lazy(() => import('../pages/MotDePasseOublie'));
+const MotDePasseReinitialisation = lazy(() => import('../pages/MotDePasseReinitialisation'));
+const CompteSuspendu = lazy(() => import('../pages/CompteSuspendu'));
 const Notifications = lazy(() => import('../pages/Notifications'));
 const Parametres = lazy(() => import('../pages/Parametres'));
 const PermissionRefusee = lazy(() => import('../pages/PermissionRefusee'));
@@ -20,8 +25,14 @@ export default function RoutesApplication() {
       <Routes>
         {/* ---------- Public ---------- */}
         <Route path="/" element={<AccueilPublique />} />
+        <Route path="/connexion" element={<PubliqueSeulement><Connexion /></PubliqueSeulement>} />
+        <Route path="/inscription" element={<PubliqueSeulement><Inscription /></PubliqueSeulement>} />
+        <Route path="/verification" element={<PubliqueSeulement><Verification /></PubliqueSeulement>} />
+        <Route path="/mot-de-passe/oublie" element={<PubliqueSeulement><MotDePasseOublie /></PubliqueSeulement>} />
+        <Route path="/mot-de-passe/reinitialisation" element={<PubliqueSeulement><MotDePasseReinitialisation /></PubliqueSeulement>} />
+        <Route path="/compte-suspendu" element={<CompteSuspendu />} />
 
-        {/* ---------- Connectés (tous rôles) — socle ---------- */}
+        {/* ---------- Connectés (tous rôles) ---------- */}
         <Route element={<GarderAuth><Coque /></GarderAuth>}>
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/parametres" element={<Parametres />} />
