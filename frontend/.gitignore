@@ -1,0 +1,18 @@
+node_modules
+dist
+coverage
+# PDF de démonstration servis en statique (données de démonstration)
+!public/mock-fichiers/*.pdf
+*.local
+.DS_Store
+
+# Variables d'environnement locales (jamais committées — voir .env.example)
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Rapports et caches
+vitest-results
+.eslintcache
+npm-debug.log*

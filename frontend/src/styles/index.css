@@ -1,0 +1,222 @@
+/* =============================================================
+   DOCUWARE — Design system ENSPD
+   -------------------------------------------------------------
+   Thème clair « Lumière académique » — 3 couleurs principales :
+     1. Bleu ENSPD    #00355F  (identité, en-têtes, boutons primaires)
+     2. Bleu Horizon  #0B72B9  (action, liens, accents)
+     3. Gris Perle    #F5F7FA  (surface de fond, respiration)
+   Thème sombre « Minuit Douala » — 3 couleurs principales :
+     1. Bleu Minuit   #0B1622  (surface de fond)
+     2. Bleu Clair    #7CC0F0  (identité adaptée à la nuit)
+     3. Azur          #3E8FD0  (action, liens, accents)
+   Aucun dégradé, aucun effet lumineux : aplats, bordures fines,
+   ombres discrètes, transitions 150-200 ms.
+   ============================================================= */
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --c-primary: #00355F;
+  --c-primary-strong: #00263F;
+  --c-primary-soft: #EAF2F9;
+  --c-accent: #0B72B9;
+  --c-accent-soft: #E3F0FA;
+  --c-surface-base: #F5F7FA;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #F0F3F7;
+  --c-ink: #1A2430;
+  --c-ink-soft: #46566B;
+  --c-ink-muted: #6B7C93;
+  --c-line: #E2E8F0;
+  --c-line-strong: #CBD5E1;
+  --c-on-primary: #FFFFFF;
+
+  /* Statuts métier (badges) */
+  --c-wait: #8A5B00;      --c-wait-bg: #FFF3D1;
+  --c-ok: #0E7A3C;        --c-ok-bg: #DFF5E7;
+  --c-reject: #B42318;    --c-reject-bg: #FDE8E6;
+  --c-archive: #4E5D6E;   --c-archive-bg: #E8ECF1;
+  --c-suspended: #7F1D1D; --c-suspended-bg: #F6DCDC;
+  --c-info: #0B72B9;      --c-info-bg: #E3F0FA;
+
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.07);
+  --shadow-pop: 0 10px 30px rgb(16 24 40 / 0.16);
+  --c-focus: #0B72B9;
+}
+
+.dark {
+  --c-primary: #7CC0F0;
+  --c-primary-strong: #A6D3F6;
+  --c-primary-soft: #16283C;
+  --c-accent: #3E8FD0;
+  --c-accent-soft: #14283A;
+  --c-surface-base: #0B1622;
+  --c-surface: #101E2E;
+  --c-surface-alt: #16283C;
+  --c-ink: #E8EEF6;
+  --c-ink-soft: #B4C2D4;
+  --c-ink-muted: #8296AC;
+  --c-line: #22344A;
+  --c-line-strong: #314765;
+  --c-on-primary: #081420;
+
+  --c-wait: #F0C36B;      --c-wait-bg: #2E2410;
+  --c-ok: #6FCF97;        --c-ok-bg: #12291C;
+  --c-reject: #F29B94;    --c-reject-bg: #2E1512;
+  --c-archive: #A9B7C8;   --c-archive-bg: #1B2A3A;
+  --c-suspended: #F08C85; --c-suspended-bg: #331410;
+  --c-info: #7CC0F0;      --c-info-bg: #14283A;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.55);
+  --c-focus: #3E8FD0;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-bg: var(--c-surface-base);
+  --color-surface: var(--c-surface);
+  --color-surface-alt: var(--c-surface-alt);
+  --color-ink: var(--c-ink);
+  --color-ink-soft: var(--c-ink-soft);
+  --color-ink-muted: var(--c-ink-muted);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-primary: var(--c-primary);
+  --color-primary-strong: var(--c-primary-strong);
+  --color-primary-soft: var(--c-primary-soft);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-on-primary: var(--c-on-primary);
+  --color-wait: var(--c-wait);
+  --color-wait-bg: var(--c-wait-bg);
+  --color-ok: var(--c-ok);
+  --color-ok-bg: var(--c-ok-bg);
+  --color-reject: var(--c-reject);
+  --color-reject-bg: var(--c-reject-bg);
+  --color-archive: var(--c-archive);
+  --color-archive-bg: var(--c-archive-bg);
+  --color-suspended: var(--c-suspended);
+  --color-suspended-bg: var(--c-suspended-bg);
+  --color-info: var(--c-info);
+  --color-info-bg: var(--c-info-bg);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* Accessibilité : focus visible partout (WCAG AA) */
+  :focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--c-accent-soft);
+    color: var(--c-ink);
+  }
+  /* Barres de défilement discrètes */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-line-strong) transparent;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.01em;
+  }
+  td, th {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---------- Mouvement (motion design) ----------
+   Animations transform/opacity uniquement (60 fps),
+   désactivées gracieusement si prefers-reduced-motion. */
+
+@keyframes monter {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes monter-letal {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes glisser-droite {
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes apparaitre {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes expandir {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes flotter {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+@keyframes battement {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.45; }
+}
+
+@layer components {
+  .animer-monter    { animation: monter 0.45s cubic-bezier(0.22, 0.68, 0.31, 1) both; }
+  .animer-letal     { animation: monter-letal 0.5s cubic-bezier(0.22, 0.68, 0.31, 1) both; }
+  .animer-glisser   { animation: glisser-droite 0.3s cubic-bezier(0.22, 0.68, 0.31, 1) both; }
+  .animer-apparaitre{ animation: apparaitre 0.3s ease-out both; }
+  .animer-expandir  { animation: expandir 0.2s cubic-bezier(0.22, 0.68, 0.31, 1) both; }
+  .animer-flotter   { animation: flotter 6s ease-in-out infinite; }
+  .animer-battement { animation: battement 1.6s ease-in-out infinite; }
+
+  /* Révélation au scroll (IntersectionObserver) */
+  .reveal {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.55s cubic-bezier(0.22, 0.68, 0.31, 1),
+                transform 0.55s cubic-bezier(0.22, 0.68, 0.31, 1);
+    transition-delay: var(--reveal-delai, 0ms);
+    will-change: opacity, transform;
+  }
+  .reveal-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Squelette de chargement */
+  .squelette {
+    @apply animate-pulse rounded-md bg-surface-alt;
+  }
+
+  /* Champ de formulaire de base */
+  .champ-base {
+    @apply w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink
+      placeholder:text-ink-muted transition-colors duration-150
+      hover:border-line-strong focus:border-accent focus:outline-none
+      focus:ring-2 focus:ring-accent/25;
+  }
+  .champ-base[aria-invalid="true"] {
+    @apply border-reject focus:border-reject focus:ring-reject/25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal { opacity: 1 !important; transform: none !important; }
+}
