@@ -1,0 +1,22 @@
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/inter';
+import './styles/index.css';
+import Application from './App';
+
+//Mocks MSW (données de démonstration conformes au contrat) :
+//activés uniquement par VITE_USE_MOCKS=true, sans toucher aux composants.
+const utiliserMocks = import.meta.env.VITE_USE_MOCKS === 'true';
+
+async function preparer() {
+  if (utiliserMocks) {
+    const { agent } = await import('./mocks/agent');
+    await agent.start({ onUnhandledRequest: 'bypass', quiet: true });
+  } else {
+    // PWA installable : service worker d'assets uniquement (aucune
+    // consultation de documents hors ligne au MVP).
+    import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
+  }
+  createRoot(document.getElementById('racine')).render(<Application />);
+}
+
+preparer();
