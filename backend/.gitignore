@@ -1,0 +1,15 @@
+# DocuWare backend — secrets et donnees locales : JAMAIS commités.
+.env
+
+# Base SQLite locale (comptes de demo + hachages).
+db.sqlite3
+db.sqlite3-journal
+
+# Documents prives stockes sur disque (dev).
+media_prive/
+
+# Environnement virtuel et artefacts Python.
+.venv/
+__pycache__/
+*.pyc
+staticfiles/
