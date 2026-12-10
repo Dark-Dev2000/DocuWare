@@ -108,6 +108,12 @@ d'email est affiché dans un bandeau « Mode démonstration » (jamais en
 production). Le passage à l'API réelle ne change **aucun composant** :
 seulement `VITE_USE_MOCKS=false` et `VITE_API_URL`.
 
+> **v1.0.1 — corrections** : (1) `VITE_USE_MOCKS` est désormais **actif par
+> défaut** (`!== 'false'`) : l'application démarre en mode démo même sans
+> fichier `.env`, plus aucune erreur proxy `ECONNREFUSED` sans backend ;
+> (2) correction de l'import `Spinner` dans `src/pages/Document.jsx` qui
+> provoquait l'erreur esbuild « No matching export … for import "default" ».
+
 ## 7. Tests
 
 - `src/tests/formats.test.js` — utilitaires (Douala, tailles, statuts, 48 h).

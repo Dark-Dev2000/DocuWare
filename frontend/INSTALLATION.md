@@ -53,14 +53,28 @@ dossier `node_modules`. Elle prend 1 à 3 minutes selon la connexion.
 
 À la racine du projet, **copier** le fichier `.env.example` en `.env` :
 
-```bash
-cp .env.example .env      # Linux / macOS
-copy .env.example .env    # Windows
+```powershell
+# Windows (PowerShell ou CMD)
+copy .env.example .env
 ```
 
-Puis ouvrir `.env` et choisir le **mode de fonctionnement** :
+```bash
+# Linux / macOS
+cp .env.example .env
+```
 
-### Mode A — Démonstration (aucun back-end nécessaire) — recommandé pour découvrir
+> **IMPORTANT — Windows** : ne tapez JAMAIS de lignes du type
+> `VITE_API_URL=http://...` directement dans le terminal (message
+> « n'est pas reconnu comme nom d'applet de commande… »). Ces lignes
+> s'écrivent uniquement **dans le fichier `.env`**, ouvert dans VS Code.
+> Après chaque modification de `.env`, **redémarrez le serveur**
+> (Ctrl+C dans le terminal 2, puis `npm run dev`) : Vite ne recharge
+> pas toujours les variables d'environnement à chaud.
+
+Le mode par défaut est déjà le bon : ouvrez `.env`, vous devez avoir
+exactement ces deux lignes :
+
+### Mode A — Démonstration (aucun back-end nécessaire) — PAR DÉFAUT
 
 ```ini
 VITE_API_URL=http://localhost:8000/api/v1
@@ -71,6 +85,10 @@ L'application démarre avec des **données de démonstration** (mocks MSW)
 reproduisant fidèlement le contrat API v1.2.0 : comptes de test, documents
 ENSPD, notifications, bannette de validation… Les écrans et les parcours sont
 identiques à ceux de la production.
+
+> Le mode démo est **actif par défaut** : même sans fichier `.env`,
+> l'application démarre en démonstration. Passer en API réelle exige
+> alors explicitement `VITE_USE_MOCKS=false`.
 
 **Comptes de démonstration** (mot de passe commun : `DocuWare2026!`) :
 
@@ -136,6 +154,9 @@ Critères attendus :
 |---|---|---|
 | `npm install` échoue | Node trop ancien | installer Node 20+ puis relancer |
 | Page blanche après `npm run dev` | `.env` absent | recopier `.env.example` en `.env` |
+| Erreur esbuild `No matching export ... for import "default"` | version obsolète du livrable | utiliser le zip corrigé (bogue corrigé dans `Document.jsx`) |
+| `AggregateError [ECONNREFUSED]` / `[vite] http proxy error: /api/v1/...` | les mocks sont désactivés (`VITE_USE_MOCKS=false`) et aucun back-end ne tourne sur le port 8000 | mettre `VITE_USE_MOCKS=true` dans `.env`, **redémarrer** `npm run dev` — ou démarrer le back Django |
+| `VITE_API_URL=...` « n'est pas reconnu comme nom d'applet de commande » | variables tapées directement dans PowerShell | NE RIEN taper : écrire ces lignes dans le fichier `.env` puis redémarrer le serveur |
 | « Le serveur DocuWare est injoignable » | `VITE_USE_MOCKS=false` sans back | passer le mode A (`true`) ou démarrer le back Django |
 | Aperçu PDF bloqué en mode démonstration | service worker de l'ancien build | vider le cache du site (F12 → Application → Clear storage) |
 | Port 5173 occupé | autre instance dev | `npm run dev -- --port 5174` |
