@@ -1,6 +1,5 @@
-// Arborescence des routes — paquet explorateur : découverte et lecture
-// (accueil connecté, explorateur académique, recherche multicritère,
-// fiche document, annonces) au-dessus du socle et du parcours compte.
+// Arborescence des routes — paquet depot-scan : dépôt indexé, scan
+// multipage avec OCR et suivi personnel des dépôts (A3/A4/D6).
 import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { GarderAuth, PubliqueSeulement, EcranDemarrage } from './gardes';
@@ -17,6 +16,9 @@ const Explorateur = lazy(() => import('../pages/Explorateur'));
 const Recherche = lazy(() => import('../pages/Recherche'));
 const Document = lazy(() => import('../pages/Document'));
 const Annonces = lazy(() => import('../pages/Annonces'));
+const Depot = lazy(() => import('../pages/Depot'));
+const Scan = lazy(() => import('../pages/Scan'));
+const MesDepots = lazy(() => import('../pages/MesDepots'));
 const Notifications = lazy(() => import('../pages/Notifications'));
 const Parametres = lazy(() => import('../pages/Parametres'));
 const PermissionRefusee = lazy(() => import('../pages/PermissionRefusee'));
@@ -44,6 +46,9 @@ export default function RoutesApplication() {
           <Route path="/recherche" element={<Recherche />} />
           <Route path="/documents/:id" element={<Document />} />
           <Route path="/annonces" element={<Annonces />} />
+          <Route path="/depot" element={<Depot />} />
+          <Route path="/scan" element={<Scan />} />
+          <Route path="/mes-depots" element={<MesDepots />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/parametres" element={<Parametres />} />
         </Route>
