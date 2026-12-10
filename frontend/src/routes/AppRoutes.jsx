@@ -1,6 +1,6 @@
-// Arborescence des routes — paquet auth : parcours compte complet
-// (inscription → vérification → connexion → mots de passe → suspension)
-// au-dessus du socle core.
+// Arborescence des routes — paquet explorateur : découverte et lecture
+// (accueil connecté, explorateur académique, recherche multicritère,
+// fiche document, annonces) au-dessus du socle et du parcours compte.
 import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { GarderAuth, PubliqueSeulement, EcranDemarrage } from './gardes';
@@ -12,6 +12,11 @@ const Verification = lazy(() => import('../pages/Verification'));
 const MotDePasseOublie = lazy(() => import('../pages/MotDePasseOublie'));
 const MotDePasseReinitialisation = lazy(() => import('../pages/MotDePasseReinitialisation'));
 const CompteSuspendu = lazy(() => import('../pages/CompteSuspendu'));
+const Accueil = lazy(() => import('../pages/Accueil'));
+const Explorateur = lazy(() => import('../pages/Explorateur'));
+const Recherche = lazy(() => import('../pages/Recherche'));
+const Document = lazy(() => import('../pages/Document'));
+const Annonces = lazy(() => import('../pages/Annonces'));
 const Notifications = lazy(() => import('../pages/Notifications'));
 const Parametres = lazy(() => import('../pages/Parametres'));
 const PermissionRefusee = lazy(() => import('../pages/PermissionRefusee'));
@@ -34,6 +39,11 @@ export default function RoutesApplication() {
 
         {/* ---------- Connectés (tous rôles) ---------- */}
         <Route element={<GarderAuth><Coque /></GarderAuth>}>
+          <Route path="/accueil" element={<Accueil />} />
+          <Route path="/explorateur" element={<Explorateur />} />
+          <Route path="/recherche" element={<Recherche />} />
+          <Route path="/documents/:id" element={<Document />} />
+          <Route path="/annonces" element={<Annonces />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/parametres" element={<Parametres />} />
         </Route>
